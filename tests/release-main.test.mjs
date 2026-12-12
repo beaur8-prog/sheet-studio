@@ -21,7 +21,11 @@ test('release main accepts exact main and an annotated ancestor tag',t=>{
 });
 test('release main rejects feature workflow refs and detached local tags',t=>{
   const f=fixture(t);assert.throws(()=>checkMainRelease({cwd:f.cwd,ref:'refs/heads/feature'}),/must run from main/);
+  f.git('checkout','-b','feature');assert.throws(()=>f.check(),/must run from main/);
   f.git('checkout','--detach');assert.throws(()=>checkMainRelease({cwd:f.cwd,ref:''}));
+});
+test('release main rejects uncommitted tracked source changes',t=>{
+  const f=fixture(t);fs.writeFileSync(path.join(f.cwd,'source.txt'),'not committed');f.git('add','source.txt');assert.throws(()=>f.check(),/Commit tracked changes/);
 });
 test('release main rejects a stale local main',t=>{
   const f=fixture(t);f.git('commit','--allow-empty','-m','unpublished main');assert.throws(()=>f.check(),/differs from origin\/main/);

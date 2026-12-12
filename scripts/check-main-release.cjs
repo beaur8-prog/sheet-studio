@@ -4,8 +4,9 @@ const path=require('node:path');
 
 function checkMainRelease({cwd=path.resolve(__dirname,'..'),ref=process.env.GITHUB_REF,tag}={}){
   const git=(...args)=>execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
-  const branch=ref||git('symbolic-ref','--quiet','HEAD');
-  if(branch!=='refs/heads/main')throw Error('Releases must run from main. Merge the reviewed changes into main first.');
+  const branch=git('symbolic-ref','--quiet','HEAD');
+  if(branch!=='refs/heads/main'||ref&&ref!=='refs/heads/main')throw Error('Releases must run from main. Merge the reviewed changes into main first.');
+  if(git('status','--porcelain','--untracked-files=no'))throw Error('Commit tracked changes before releasing from main.');
   const head=git('rev-parse','HEAD'),main=git('rev-parse','refs/remotes/origin/main');
   if(head!==main)throw Error('The checkout differs from origin/main. Fetch and update main before releasing.');
   let source=head;
