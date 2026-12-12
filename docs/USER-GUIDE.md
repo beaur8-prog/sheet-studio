@@ -5,13 +5,13 @@
 
 > **다운로드·설치 전 안내:** 현재 Mac 앱은 Apple Developer ID 서명·공증을 받지 않았고, Windows 설치 파일은 코드 서명(Authenticode)이 되어 있지 않습니다. 따라서 다운로드 후 설치하거나 처음 실행할 때 운영체제의 보안 경고가 표시되거나 실행이 차단될 수 있습니다. 경고 표시 여부는 OS 버전과 보안 설정에 따라 다릅니다. 다운로드 출처를 확인하고, 회사·기관 PC에서는 관리자 정책을 따르세요.
 
-2026년 11월 5일 확인 · 공개 Windows 0.7.37 / Mac 0.7.36 · 개발 0.7.38 미배포
+2026년 12월 12일 확인 · 공개 Windows 0.7.51 / Mac 0.7.50 · 공통 소스·최종 배포 이력 main 통합
 
-공개 설치 파일에는 동적 배열·페이지 설정·빈 문서 시작·명시적 복구·업데이트 메뉴가 포함됩니다. **0.7.38의 찾기·바꾸기 확장, 파일 호환성 안내, 표 열 확장·차트 미리 보기와 피벗 보존 개선은 아직 공개 설치 파일에 포함되지 않습니다.** [0.7.38 변경·검증](releases/v0.7.38.md)을 확인하세요. 현재 Linux DEB 공개 파일은 없습니다.
+공개 설치 파일에는 0.7.50까지의 찾기·바꾸기·파일 호환성·표/차트·공통 핀치·Ctrl+휠 개선이 포함됩니다. Android는 Office Studio 배포 기록의 Sheet 1.0.7을 유지합니다. [main 기준 배포와 플랫폼별 버전](RELEASE-POLICY.md)을 확인하세요. 현재 Linux DEB 공개 파일은 없습니다.
 
-[Windows 공개본](https://github.com/beaur8-prog/sheet-studio/releases/tag/v0.7.37) · [Mac 공개본](https://github.com/beaur8-prog/sheet-studio/releases/tag/v0.7.36) · [버전별 변경 내역](CHANGELOG.md) · [대용량 한도](CAPACITY.md)
+[Windows 공개본](https://github.com/beaur8-prog/sheet-studio/releases/tag/v0.7.51) · [Mac 공개본](https://github.com/beaur8-prog/sheet-studio/releases/tag/v0.7.50) · [버전별 변경 내역](CHANGELOG.md) · [대용량 한도](CAPACITY.md)
 
-개발 0.7.50에는 전 플랫폼 공통 터치패드 핀치·Ctrl+휠 확대/축소가 추가되었습니다. 아래의 개발 기능 안내이며 기존 공개 설치본에는 아직 포함되지 않습니다. [검증 결과](releases/v0.7.50.md)를 참고하세요.
+0.7.50부터 전 플랫폼 공통 터치패드 핀치·Ctrl+휠 확대/축소를 지원합니다. [검증 결과](releases/v0.7.50.md)를 참고하세요.
 
 ## 1. 어떤 앱인가요?
 
@@ -32,14 +32,14 @@ Sheet Studio는 한국어 리본 UI를 갖춘 로컬 스프레드시트 앱입�
 
 | 컴퓨터 | 다운로드 파일 |
 | --- | --- |
-| Windows 64비트 x64 | [Sheet-Studio-0.7.37-Windows-x64-Setup.exe](https://github.com/beaur8-prog/sheet-studio/releases/download/v0.7.37/Sheet-Studio-0.7.37-Windows-x64-Setup.exe) |
-| Mac Apple Silicon (M1/M2/M3/M4 등) | [Sheet-Studio-0.7.36-macOS-arm64.zip](https://github.com/beaur8-prog/sheet-studio/releases/download/v0.7.36/Sheet-Studio-0.7.36-macOS-arm64.zip) |
+| Windows 64비트 x64 | [Sheet-Studio-0.7.51-Windows-x64-Setup.exe](https://github.com/beaur8-prog/sheet-studio/releases/download/v0.7.51/Sheet-Studio-0.7.51-Windows-x64-Setup.exe) |
+| Mac Apple Silicon (M1/M2/M3/M4 등) | [Sheet-Studio-0.7.50-macOS-arm64.zip](https://github.com/beaur8-prog/sheet-studio/releases/download/v0.7.50/Sheet-Studio-0.7.50-macOS-arm64.zip) |
 | Linux Ubuntu·Debian 계열 x64 | 현재 공개본에 없음. 소스에서 `npm ci`, `npm run runtime:install`, `npm run package:linux`로 빌드 |
 
 ### Windows
 
-1. [Sheet-Studio-0.7.37-Windows-x64-Setup.exe](https://github.com/beaur8-prog/sheet-studio/releases/download/v0.7.37/Sheet-Studio-0.7.37-Windows-x64-Setup.exe)를 다운로드합니다.
-2. Setup EXE를 실행합니다. 0.7.37은 Windows UI 언어에 따라 한국어/영어를 자동 선택합니다. 설치 마법사에서 경로를 확인하거나 변경한 뒤 설치합니다. 기본 경로는 `%LOCALAPPDATA%\Programs\Sheet Studio`입니다. 시작 메뉴와 바탕화면에 **Sheet Studio** 바로가기가 생성됩니다.
+1. [Sheet-Studio-0.7.51-Windows-x64-Setup.exe](https://github.com/beaur8-prog/sheet-studio/releases/download/v0.7.51/Sheet-Studio-0.7.51-Windows-x64-Setup.exe)를 다운로드합니다.
+2. Setup EXE를 실행합니다. 현재 설치본은 Windows UI 언어에 따라 한국어/영어를 자동 선택합니다. 설치 마법사에서 경로를 확인하거나 변경한 뒤 설치합니다. 기본 경로는 `%LOCALAPPDATA%\Programs\Sheet Studio`입니다. 시작 메뉴와 바탕화면에 **Sheet Studio** 바로가기가 생성됩니다.
 3. 시작 메뉴에서 Sheet Studio를 실행한 뒤 작업표시줄 아이콘을 우클릭해 **작업 표시줄에 고정**을 선택합니다.
 4. 이전 포터블 버전의 고정 아이콘은 먼저 고정 해제하세요. 설치 파일(Setup EXE) 자체를 고정하지 마세요.
 
@@ -94,7 +94,7 @@ Ubuntu 22.04 x64 CI의 가상 화면에서 설치 및 앱 UI를 검증합니다.
 
 Windows는 **설치 화면 열기**와 확인 창의 **종료하고 업데이트**를 누르면 문서 복구 저장·정상 종료 후 설치 화면을 표시합니다. 설치를 마치면 앱이 다시 실행됩니다. Mac은 **다운로드 파일 보기 / 설치 안내**를 눌러 ZIP 위치를 열고, 문서를 저장하고 앱을 종료한 뒤 응용 프로그램 폴더의 기존 앱을 교체하세요. Linux는 새 DEB가 공개되어 있을 때 패키지 관리자로 직접 업데이트합니다.
 
-작업 문서는 먼저 `.sheet.json` 또는 `.xlsx` 파일로 저장하는 것을 권장합니다. 자동 복구 저장은 파일 백업을 대신하지 않습니다. 공개 0.7.29에는 새 업데이트 창이 없으며, 별도 배포 후 새 설치 파일을 받아야 이 화면을 사용할 수 있습니다.
+작업 문서는 먼저 `.sheet.json` 또는 `.xlsx` 파일로 저장하는 것을 권장합니다. 자동 복구 저장은 파일 백업을 대신하지 않습니다. 구버전 0.7.29에는 새 업데이트 창이 없으며, 별도 배포 후 새 설치 파일을 받아야 이 화면을 사용할 수 있습니다.
 
 ### 숫자 자동 채우기
 
@@ -163,7 +163,7 @@ Windows VBA 작업은 XLSM 열기 → **개발 도구 → Excel에서 매크로 
 
 ## 7. 단축키
 
-### 시트 확대·축소 (개발 0.7.50)
+### 시트 확대·축소 (0.7.50부터)
 
 터치패드에서 두 손가락을 벌리거나 모으세요. **Ctrl을 누른 채 마우스 휠을 위로 돌리면 확대**, 아래로 돌리면 축소합니다. Mac에서도 휠 확대는 Control 키를 사용합니다. 일반 휠·두 손가락 스크롤은 그대로 스크롤합니다.
 
@@ -200,7 +200,7 @@ Windows·macOS·Linux·Android에서 50~180% 범위의 시트 배율을 조절�
 ```sh
 git clone https://github.com/beaur8-prog/sheet-studio.git
 cd sheet-studio
-git checkout v0.7.28
+git checkout main
 npm ci
 npm run runtime:install
 npm run desktop

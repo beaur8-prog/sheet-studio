@@ -31,6 +31,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
+          fetch-depth: 0
+      - name: Require main and a release tag included in main
+        shell: bash
+        run: node scripts/check-main-release.cjs "$RELEASE_TAG"
+      - uses: actions/checkout@v4
+        with:
           ref: ${{ inputs.tag }}
       - uses: actions/setup-node@v4
         with:

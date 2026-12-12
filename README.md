@@ -1,12 +1,14 @@
 # Sheet Studio
 
-**[Windows 다운로드](https://github.com/beaur8-prog/sheet-studio/releases/tag/v0.7.37)** · **[Mac 다운로드](https://github.com/beaur8-prog/sheet-studio/releases/tag/v0.7.36)** · [설치·사용자 가이드](docs/USER-GUIDE.md) · [버전별 수정 내역](docs/CHANGELOG.md)
+모든 플랫폼의 최종 소스·배포 이력은 **main**에 반영합니다. [main 기준 배포 절차](docs/RELEASE-POLICY.md).
 
-2026-11-05 확인 기준 공개 설치 파일은 **Windows x64 0.7.37**, **Mac Apple Silicon 0.7.36**입니다. Linux DEB 공개 파일은 없으며 소스 빌드를 지원합니다.
+**[Windows 다운로드](https://github.com/beaur8-prog/sheet-studio/releases/tag/v0.7.51)** · **[Mac 다운로드](https://github.com/beaur8-prog/sheet-studio/releases/tag/v0.7.50)** · [설치·사용자 가이드](docs/USER-GUIDE.md) · [버전별 수정 내역](docs/CHANGELOG.md)
 
-**개발 버전 0.7.50**은 Windows·macOS·Linux·Android 공통 화면에서 **터치패드 핀치와 Ctrl+마우스 휠**을 시트 확대·축소에 연결합니다. 50~180% 범위에서 포인터 기준 위치·틀 고정·입력 초안·선택·실행 취소 이력을 유지하고, 메뉴 등 앱 UI의 크기는 바꾸지 않습니다. [사용·검증 범위](docs/releases/v0.7.50.md). 공개 배포·리토스 갱신은 별도 요청 때 수행합니다.
+2026-12-12 확인 기준 공개 설치 파일은 **Windows x64 0.7.51**, **Mac Apple Silicon 0.7.50**입니다. Android는 Office Studio 1.0.16의 **Sheet 1.0.7** 배포 기록을 유지합니다. Linux DEB 공개 파일은 없으며 소스 빌드를 지원합니다. 이 최종 배포 이력과 공통 코드를 main에 통합했습니다.
 
-**0.7.46 개발 변경**은 Android의 스크롤·셀 확정 때 일반 숫자와 빈 셀이 ‘계산 중’으로 바뀌던 표시를 제거했습니다. 수식이 다시 계산되는 동안에는 같은 문서의 직전 표시를 유지하며 실제 계산·복사·저장은 최신 작업 스레드 결과를 사용합니다. Esc가 Android Back으로 들어오는 키보드도 누름·반복·뗌을 한 번의 동작으로 처리하고, 늦게 도착한 예전 종료 요청은 앱을 닫지 못하게 했습니다. Android 호스트도 함께 갱신해야 합니다. [변경·검증](docs/releases/v0.7.46.md), [Android 구현 범위](docs/ANDROID-UI-IMPLEMENTATION.md)를 확인하세요. 이 변경의 공개 배포·리토스 갱신은 별도 요청 때 수행합니다.
+**0.7.50에 포함된 공통 기능**은 Windows·macOS·Linux·Android 공통 화면에서 **터치패드 핀치와 Ctrl+마우스 휠**을 시트 확대·축소에 연결합니다. 50~180% 범위에서 포인터 기준 위치·틀 고정·입력 초안·선택·실행 취소 이력을 유지하고, 메뉴 등 앱 UI의 크기는 바꾸지 않습니다. [사용·검증 범위](docs/releases/v0.7.50.md). 공개 배포·리토스 갱신은 별도 요청 때 수행합니다.
+
+**0.7.46 개발 변경**은 Android의 스크롤·셀 확정 때 일반 숫자와 빈 셀이 ‘계산 중’으로 바뀌던 표시를 제거했습니다. 수식이 다시 계산되는 동안에는 같은 문서의 직전 표시를 유지하며 실제 계산·복사·저장은 최신 작업 스레드 결과를 사용합니다. Esc가 Android Back으로 들어오는 키보드도 누름·반복·뗌을 한 번의 동작으로 처리하고, 늦게 도착한 예전 종료 요청은 앱을 닫지 못하게 했습니다. Android 호스트도 함께 갱신해야 합니다. [변경·검증](docs/releases/v0.7.46.md), [Android 구현 범위](docs/ANDROID-UI-IMPLEMENTATION.md)를 확인하세요. 이 문단은 당시 개발 변경의 설명이며, 현재 배포 기준은 위 버전 표와 main 배포 절차를 따릅니다.
 
 0.7.39의 유효성 규칙·조건부 서식·표/피벗·차트 계열·취소 가능한 열기 개선은 [변경·검증](docs/releases/v0.7.39.md), [두 번째 4시간 작업 결과](docs/EXCEL-NEXT-FOUR-HOUR-20261105.md)에 정리했습니다. 일반 실행은 빈 통합 문서로 시작하며 이전 작업은 **파일 → 이전 문서 복구**로 불러옵니다.
 
