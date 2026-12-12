@@ -26,8 +26,23 @@ async function launch() {
   await page.locator('.cell').first().waitFor();
   documents = await app.evaluate(({ app }) => app.getPath('documents'));
 }
-const id = () => page.evaluate(() => localStorage.getItem('sheet-studio.document-location'));
-const menu = action => app.evaluate(({ BrowserWindow }, action) => BrowserWindow.getAllWindows()[0].webContents.send('sheet:menu-action', action), action);
+const id = () => page.evaluate(async ()=>{
+  const slot=await desktop.windowSlot();
+  return localStorage.getItem('sheet-studio.document-location'+(slot?'.window.'+slot:''));
+});
+async function nextEditor(action) {
+  const ready=app.waitForEvent('window');
+  await menu(action);
+  const next=await ready;
+  next.on('pageerror',e=>errors.push(e.message));
+  await next.locator('.cell').first().waitFor();
+  return next;
+}
+const menu=async action=>{
+ const win=await app.browserWindow(page);
+ try{await win.evaluate((win,action)=>win.webContents.send('sheet:menu-action',action),action);}
+ finally{await win.dispose();}
+};
 async function mock(kind, result) {
   await app.evaluate(({ dialog }, { kind, result }) => {
     globalThis.fileDialogOptions = null;
@@ -98,24 +113,29 @@ try {
   await inspectDirectory(documents, 'first use falls back to Documents');
   await open(path.join(a, 'first.csv'), '첫 문서'); const firstId = await id();
   await inspectDirectory(a, 'opened workbook folder and canceled dialogs');
-  await mock('open', { canceled: false, filePaths: [path.join(bad, 'invalid.sheet.json')] }); await menu('open');
-  await page.locator('.toast').filter({ hasText: '파일을 열 수 없습니다:' }).waitFor();
-  assert.equal(await id(), firstId); assert.equal(await page.evaluate(() => sheetStudio.getCell('A2').raw), '첫 문서');
-  await inspectDirectory(a, 'invalid workbook does not change folder');
-  await mock('open', { canceled: false, filePaths: [path.join(bad, 'missing.xlsx')] }); await menu('open');
-  await page.locator('.toast').waitFor();
-  await inspectDirectory(a, 'unreadable file does not change folder');
+  for(const [name,message] of [['invalid.sheet.json','파일을 열 수 없습니다:'],['missing.xlsx','ENOENT']]){
+    await mock('open',{canceled:false,filePaths:[path.join(bad,name)]});
+    const invalid=await nextEditor('open');
+    await invalid.locator('.toast').filter({hasText:message}).waitFor();
+    assert.equal(await id(),firstId);
+    assert.equal(await page.evaluate(()=>sheetStudio.getCell('A2').raw),'첫 문서');
+    await inspectDirectory(a,'failed import leaves original folder unchanged');
+    const closed=invalid.waitForEvent('close');await invalid.evaluate(()=>window.close());await closed;
+  }
   await mock('save', { canceled: false, filePath: path.join(bad, 'missing', 'failed.xlsx') }); await menu('save');
   await page.locator('.toast').filter({ hasText: '저장 실패:' }).waitFor();
   await inspectDirectory(a, 'failed write does not change folder');
   assert.equal((await preferences(a)).lastDirectory, a);
 
-  await open(path.join(b, 'second.csv'), '두 번째 문서'); const secondId = await id(); assert.notEqual(firstId, secondId);
-  await menu('undo'); await page.waitForFunction(() => sheetStudio.getCell('A2')?.raw === '첫 문서');
+  await mock('open',{canceled:false,filePaths:[path.join(b,'second.csv')]});
+  const second=await nextEditor('open');
+  await second.waitForFunction(()=>sheetStudio.getCell('A2')?.raw==='두 번째 문서');
+  await preferences(b);
   assert.equal(await id(), firstId);
-  await inspectDirectory(a, 'undo restores current document folder before most recent folder');
-  await menu('redo'); await page.waitForFunction(() => sheetStudio.getCell('A2')?.raw === '두 번째 문서');
-  await inspectDirectory(b, 'redo restores second document folder');
+  await inspectDirectory(a,'first editor retains location after second open');
+  page=second;
+  const secondId=await id();assert.notEqual(firstId,secondId);
+  await inspectDirectory(b,'second editor has independent folder');
   const saved = await save(path.join(c, 'second.xlsx'));
   assert.equal(saved.defaultPath, path.join(b, 'second.xlsx'));
   await inspectDirectory(c, 'Save As updates current folder');
@@ -126,15 +146,18 @@ try {
   checks.push('XLSX, CSV and app-document save actions retain folder without exporting paths or IDs');
 
   await app.close(); app = null; await launch();
-  await assertBlankStart(page);await recoverPrevious(page);
-  assert.equal(await id(), secondId); assert.equal(await page.evaluate(() => sheetStudio.getCell('A2').raw), '두 번째 문서');
-  await inspectDirectory(c, 'restart retains recovered workbook folder');
-  await menu('new'); await page.getByRole('button', { name: '새로 만들기', exact: true }).click();
-  await page.waitForFunction(() => sheetStudio.getWorkbook().name === '통합 문서1'); assert.notEqual(await id(), secondId);
+  await assertBlankStart(page);
+  page=await nextEditor('new');
+  await recoverPrevious(page);
+  assert.equal(await id(),secondId);assert.equal(await page.evaluate(()=>sheetStudio.getCell('A2').raw),'두 번째 문서');
+  await inspectDirectory(c,'restart retains recovered workbook folder');
+  const restored=page;
+  page=await nextEditor('new');
+  assert.notEqual(await id(),secondId);
   await inspectDirectory(c, 'new workbook starts in last successful folder');
   await save(path.join(d, 'new.xlsx')); await inspectDirectory(d, 'new workbook remembers its saved folder');
-  await menu('undo'); await page.waitForFunction(() => sheetStudio.getCell('A2')?.raw === '두 번째 문서');
-  await inspectDirectory(c, 'undo new workbook restores original folder after another save');
+  page=restored;
+  await inspectDirectory(c,'restored workbook retains original folder after another save');
   await page.reload(); await page.locator('.cell').first().waitFor(); await inspectDirectory(c, 'reload preserves document location');
   await fs.rm(c, { recursive: true }); await inspectDirectory(d, 'missing current folder falls back to last folder');
   await fs.rm(d, { recursive: true }); await inspectDirectory(documents, 'missing current and last folders fall back to Documents');

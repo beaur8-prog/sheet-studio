@@ -20,11 +20,11 @@ try{
     await page.locator('#file-input').setInputFiles({name:book.name+'.sheet.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(book))});await page.waitForFunction(name=>sheetStudio.getWorkbook().name===name,book.name);await settle();
     await edit('A1','2026-11-05');assert.equal(await value('A1'),evaluateFormula(book,sheet.id,'=DATE(2026,11,5)'));
     await edit('B1','13:45:30');assert.ok(Math.abs(await value('B1')-(13*3600+45*60+30)/86400)<1e-12);assert.equal(await value('H1'),true);assert.equal(await value('I1'),13);
-    await edit('C1','2026-11-05');assert.equal(await value('C1'),'2026-11-05');await edit('G1','2026-11-05');assert.equal(await value('G1'),'2026-11-05');
+    await edit('C1','2026-11-05');assert.equal(await value('C1'),'2026-11-05');await edit('G1','2026-11-05');assert.equal(await value('G1'),evaluateFormula(book,sheet.id,'=DATE(2026,11,5)'));
     await edit('D1','2026-06-15');assert.equal(await value('D1'),evaluateFormula(book,sheet.id,'=DATE(2026,6,15)'));await edit('E1','12:30');assert.equal(await value('E1'),12.5/24);
     await edit('D2','2026-02-30');assert.equal(await value('D2'),'');await page.keyboard.press('Escape');await edit('E2','25:00');assert.equal(await value('E2'),'');await page.keyboard.press('Escape');
     const output=path.join(profile,'calendar-'+date1904+'.xlsx');await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},output);await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('.toast')?.textContent==='파일을 저장했습니다.');await page.locator('#file-input').setInputFiles(output);await settle();assert.equal(await value('D1'),evaluateFormula(book,sheet.id,'=DATE(2026,6,15)'));assert.equal(await value('E1'),12.5/24);assert.equal(await value('C1'),'2026-11-05');
   }
-  assert.deepEqual(errors,[]);await page.screenshot({path:path.join(root,'test-results/calendar-entry.png')});console.log('PASS: deterministic ISO date/time entry in formatted or validated cells, date1904, invalid input, General/Text identity and XLSX reopen');
+  assert.deepEqual(errors,[]);await page.screenshot({path:path.join(root,'test-results/calendar-entry.png')});console.log('PASS: deterministic ISO date/time entry in formatted or validated cells, date1904, invalid input, General ISO recognition and Text identity and XLSX reopen');
 }catch(error){await page.screenshot({path:path.join(root,'test-results/calendar-entry-failure.png')});throw error;}
 finally{await app.close();await fs.rm(profile,{recursive:true,force:true});}

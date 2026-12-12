@@ -52,7 +52,11 @@ const shown = async value => {
   await page.locator('.workbook-busy').waitFor({ state: 'detached' });
   await page.evaluate(() => sheetStudio.whenIdle());
 };
-const menu = action => app.evaluate(({ BrowserWindow }, action) => BrowserWindow.getAllWindows()[0].webContents.send('sheet:menu-action', action), action);
+const menu=async action=>{
+ const win=await app.browserWindow(page);
+ try{await win.evaluate((win,action)=>win.webContents.send('sheet:menu-action',action),action);}
+ finally{await win.dispose();}
+};
 async function edit(value) {
   await page.locator('#name-box').fill('A1'); await page.locator('#name-box').press('Enter');
   await page.keyboard.press('F2'); await page.locator('#editor').fill(value);
@@ -82,20 +86,25 @@ try {
     assert.equal(await page.evaluate(() => sheetStudio.evaluateAsync('B2')), 34);
     checks.push('cold launch opens XLSX with Korean/space path, formatting and formula');
     await edit('입력 중인 원본을 보존');
-    await emit(second); await shown('외부 CSV');
-    await menu('undo'); await shown('입력 중인 원본을 보존');
-    await menu('redo'); await shown('외부 CSV');
-    checks.push('running open commits editing; undo/redo preserves the previous workbook');
-    await emit(broken); await page.locator('.toast').filter({ hasText: '파일을 열 수 없습니다:' }).waitFor();
-    assert.equal(await page.evaluate(() => sheetStudio.getCell('A1').raw), '외부 CSV');
-    await emit(path.join(documents, '없는 파일.xlsx'));
-    await page.locator('.toast').filter({ hasText: 'ENOENT' }).waitFor();
-    await emit(oversized); await page.locator('.toast').filter({ hasText: '100 MB' }).waitFor();
-    assert.equal(await page.evaluate(() => sheetStudio.getCell('A1').raw), '외부 CSV');
-    await emit(tsv, json); await shown('외부 JSON');
-    await menu('undo'); await shown('외부 TSV');
-    await menu('redo'); await shown('외부 JSON');
-    checks.push('invalid/missing/oversized files preserve the workbook; queued TSV and JSON open in order');
+    const original=page;
+    async function external(file){
+      const ready=app.waitForEvent('window');await emit(file);
+      const editor=await ready;editor.on('pageerror',e=>errors.push(e.message));
+      await editor.locator('.cell').first().waitFor();return editor;
+    }
+    page=await external(second);await shown('외부 CSV');
+    await original.keyboard.press('Enter');
+    await original.waitForFunction(()=>sheetStudio.getCell('A1')?.raw==='입력 중인 원본을 보존');
+    checks.push('external open preserves the original edit in its own window');
+    for(const [file,message] of [[broken,'파일을 열 수 없습니다:'],[path.join(documents,'없는 파일.xlsx'),'ENOENT'],[oversized,'100 MB']]){
+      const invalid=await external(file);
+      await invalid.locator('.toast').filter({hasText:message}).waitFor();
+      const closed=invalid.waitForEvent('close');await invalid.evaluate(()=>window.close());await closed;
+      assert.equal(await page.evaluate(()=>sheetStudio.getCell('A1').raw),'외부 CSV');
+    }
+    const other=await external(tsv);await other.waitForFunction(()=>sheetStudio.getCell('A1')?.raw==='외부 TSV');
+    page=await external(json);await shown('외부 JSON');
+    checks.push('invalid, missing and oversized files leave other windows unchanged, TSV and JSON open separately');
     await app.evaluate(({ dialog }) => {
       dialog.showOpenDialog = async (_window, options) => { globalThis.fileDialogOptions = options; return { canceled: true }; };
     });
@@ -109,33 +118,31 @@ try {
       catch { return true; }
     }), true);
     checks.push('external document folder becomes chooser default; renderer cannot choose an arbitrary path');
-    // A renderer modal must retain the original document until dismissed.
-    await menu('find'); await page.getByRole('dialog').waitFor();
-    await emit(first); await page.waitForTimeout(250);
-    assert.equal(await page.evaluate(() => sheetStudio.getCell('A1').raw), '외부 JSON');
-    await page.keyboard.press('Escape'); await shown('외부 XLSX');
-    checks.push('open requests wait for an editor dialog to close');
-    for (const kind of ['showOpenDialog', 'showSaveDialog']) {
-      await triggerDialog(kind); await emit(second); await page.waitForTimeout(250);
-      assert.equal(await page.evaluate(() => sheetStudio.getCell('A1').raw), '외부 XLSX');
-      await app.evaluate(() => globalThis.releaseFileDialog({ canceled: true, filePaths: [] }));
-      await shown('외부 CSV'); await emit(first); await shown('외부 XLSX');
+    // Existing files receive focus without replacing an editor or closing its dialog.
+    await menu('find');await page.getByRole('dialog').waitFor();
+    await emit(first);await page.waitForTimeout(250);
+    assert.equal(await page.getByRole('dialog').count(),1);
+    await page.keyboard.press('Escape');await shown('외부 JSON');
+    for(const kind of ['showOpenDialog','showSaveDialog']){
+      await triggerDialog(kind);await emit(second);
+      await app.evaluate(()=>globalThis.releaseFileDialog({canceled:true,filePaths:[]}));
+      await shown('외부 JSON');
     }
-    checks.push('native open/save dialogs retain requests until cancellation, including busy save');
+    checks.push('external open during modal, open and save leaves initiating editor intact');
     await app.evaluate(({ app }, files) => app.emit('second-instance', {}, ['sheet-studio', '--ignored', ...files], process.cwd()), [pathToFileURL(first).href, second]);
-    await shown('외부 CSV');
+    await shown('외부 JSON');
     // Launch a real second process, as Windows/Linux associations do.
     const child = spawn(executablePath, args([first]), { env, stdio: 'ignore' });
     await new Promise((resolve, reject) => { child.once('error', reject); child.once('exit', code => code === 0 ? resolve() : reject(Error('Second instance exit ' + code))); });
-    await shown('외부 XLSX');
-    assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 1);
-    checks.push('second-instance file URLs and real second process reuse one editor');
-    if (process.platform === 'darwin') {
-      const closed = page.waitForEvent('close');
-      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close()); await closed;
-      const reopened = app.waitForEvent('window'); await emit(second);
-      page = await reopened; await shown('외부 CSV');
-      checks.push('macOS file open recreates a closed editor and waits for recovery');
+    await shown('외부 JSON');
+    assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().length),4);
+    assert.equal(await original.evaluate(()=>sheetStudio.getCell('A1').raw),'입력 중인 원본을 보존');
+    checks.push('second-instance URLs and a real second process reuse the matching document window');
+    if(process.platform==='darwin'){
+      const closed=page.waitForEvent('close');
+      await page.evaluate(()=>window.close());await closed;
+      page=await external(json);await shown('외부 JSON');
+      checks.push('macOS recreates the closed document window');
     }
     await page.evaluate(() => sheetStudio.flushRecovery());
     await app.close(); app = null;

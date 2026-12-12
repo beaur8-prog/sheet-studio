@@ -52,7 +52,7 @@ function createFileLocations({ stateFile, documents }) {
   }
   function stage(file) {
     const token = randomUUID(); pending.set(token, file);
-    while (pending.size > 16) pending.delete(pending.keys().next().value);
+    while (pending.size > 64) pending.delete(pending.keys().next().value);
     return token;
   }
   async function confirm({ token, documentId } = {}) {

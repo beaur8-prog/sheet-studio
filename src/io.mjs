@@ -2,10 +2,10 @@ import {readExternalLinks,addExternalLinks} from './external-xlsx.mjs';
 import {tableBounds} from './table-schema.mjs';
 import {restoreSheetKinds,addSheetKindParts} from './sheet-kinds.mjs';
 import {storedArrayIndex} from './stored-arrays.mjs';
-import {isErrorText,EXCEL_ERROR_VALUES} from './cell-values.mjs';
+import {groupedNumber,isErrorText,EXCEL_ERROR_VALUES} from './cell-values.mjs';
 import {readDefaultStyleModel,applyDefaultStyleProbe,normalDigitWidth,normalizeXlsxFontOrder} from './xlsx-default-style.mjs';
 import {inheritedStyles,worksheetCellStyle} from './cell-style.mjs';
-import {readRelationships,resolvePart} from './chart-xml.mjs';
+import {xml,all,stringify,readRelationships,resolvePart} from './chart-xml.mjs';
 import {documentProperties,DOCUMENT_PROPERTY_FIELDS} from './worksheet-extra.mjs';
 import {numberFormatKind as formatKind,effectiveNumberFormat} from './number-formats.mjs';
 import {restoreTables,restoreTableFilterVisibility,addTableParts} from './table-xlsx.mjs';
@@ -97,7 +97,15 @@ function readStyle(cell,rgb) {
 function decodeText(data) {
   if (data[0] === 0xff && data[1] === 0xfe) return new TextDecoder('utf-16le').decode(data).replace(/^\uFEFF/, '');
   if (data[0] === 0xfe && data[1] === 0xff) return new TextDecoder('utf-16be').decode(data).replace(/^\uFEFF/, '');
-  return new TextDecoder('utf-8').decode(data).replace(/^\uFEFF/, '');
+  try { return new TextDecoder('utf-8',{fatal:true}).decode(data); }
+  catch {
+    // WHATWG euc-kr includes Windows-949. Never save replacement characters
+    // after an unsuccessful decode or reinterpret a damaged UTF-8 BOM file.
+    if(!(data[0]===0xef&&data[1]===0xbb&&data[2]===0xbf)){
+      try { return new TextDecoder('euc-kr',{fatal:true}).decode(data); } catch {}
+    }
+    throw Error('문자 인코딩을 확인할 수 없습니다. UTF-8 형식으로 저장한 뒤 다시 열어 주세요.');
+  }
 }
 function parseDelimited(text, delimiter) {
   const rows = [];
@@ -132,11 +140,52 @@ function readDelimited(data, filename, {onProgress=()=>{}}={}) {
   rows.forEach((row,r)=>{if(r%10000===0)onProgress({phase:'rows',completed:r,total:rows.length});row.forEach((value,c)=>{
     if (!value) return;
     if (c >= 16384 || r >= 1048576) throw new Error('Excel의 최대 행 또는 열 수를 초과했습니다.');
+    value=groupedNumber(value);
     // CSV has no type metadata. Keep leading-zero IDs as text, ordinary numbers as numbers.
     const raw = value.startsWith("'") ? value : /^[=+@\t\r]/.test(value)||/^-/.test(value)&&!numeric.test(value)||/^0\d+/.test(value) ? "'"+value : value;
     sheet.cells[address(c, r)] = { raw, style: {} };
   });});
   return { name: fileName(filename), activeSheetId: sheet.id, sheets: [sheet] };
+}
+
+// ExcelJS looks up legacy notes by specific relative filenames. Create aliases
+// only for its reader. Preservation and macro handling keep the original parts.
+async function excelJsInput(bytes,original){
+  if(!Object.keys(original.files).some(name=>/comments?[^/]*\.xml$/i.test(name)))return bytes;
+  let copy,seq=0;
+  const aliases=new Map();
+  for(const relPath of Object.keys(original.files).filter(name=>/^xl\/worksheets\/_rels\/[^/]+\.rels$/.test(name))){
+    const source=await original.file(relPath).async('string');
+    if(!source.includes('/comments'))continue;
+    const doc=xml(source),sheet=relPath.replace('/_rels/','/').slice(0,-5);
+    let changed=false;
+    for(const rel of all(doc,'Relationship')){
+      const type=rel.getAttribute('Type')||'',target=rel.getAttribute('Target')||'';
+      if(!/\/(comments|vmlDrawing)$/.test(type)||rel.getAttribute('TargetMode')==='External')continue;
+      const note=type.endsWith('/comments');
+      if(note?/^\.\.\/comments\d+\.xml$/.test(target):/^\.\.\/drawings\/vmlDrawing\d+\.vml$/.test(target))continue;
+      const part=resolvePart(sheet,target),file=original.file(part);
+      if(!file)throw Error('메모 파일을 찾을 수 없습니다.');
+      copy??=await JSZip.loadAsync(bytes);
+      let alias=aliases.get(part);
+      if(!alias){
+        do{seq++;alias=note?'comments'+seq+'.xml':'drawings/vmlDrawing'+seq+'.vml';}while(copy.file('xl/'+alias));
+        if(note){
+          // ExcelJS only consumes rich-text runs, even for plain note text.
+          const comments=xml(await file.async('string'));
+          for(const t of all(comments,'t'))if(t.parentNode.localName==='text'){
+            const run=comments.createElementNS(t.namespaceURI,'r');
+            t.parentNode.replaceChild(run,t);run.appendChild(t);
+          }
+          copy.file('xl/'+alias,stringify(comments));
+        }else copy.file('xl/'+alias,await file.async('uint8array'));
+        aliases.set(part,alias);
+      }
+      rel.setAttribute('Target','../'+alias);changed=true;
+    }
+    if(changed)copy.file(relPath,stringify(doc));
+  }
+  return copy?copy.generateAsync({type:'uint8array'}):bytes;
 }
 
 /** Read XLSX/CSV/TSV bytes into the app's sparse workbook model. */
@@ -155,7 +204,7 @@ export async function readSpreadsheet(arrayBuffer, filename = '통합 문서.xls
   const styleModels=[],styleIndexes=new Map(),styleObjects=new WeakMap();
   const rememberStyle=(cell,baseline)=>{if(!Object.keys(cell.style||{}).length)return undefined;let index=styleObjects.get(cell.style);if(index!==undefined)return index;const key=JSON.stringify(cell.style);index=styleIndexes.get(key);if(index===undefined){index=styleModels.length;styleIndexes.set(key,index);styleModels.push({style:plainCopy(cell.style),baseline:plainCopy(baseline)});}styleObjects.set(cell.style,index);return index;};
   const book = new ExcelJS.Workbook();
-  onProgress({phase:'decode'});try { await book.xlsx.load(preserved.data||data); }
+  onProgress({phase:'decode'});try { await book.xlsx.load(await excelJsInput(preserved.data||data,colorZip)); }
   catch (error) { throw new Error('XLSX 파일을 읽을 수 없습니다. 암호화되었거나 손상된 파일인지 확인하세요.', { cause: error }); }
   const themeRel=(await readRelationships(colorZip,'xl/workbook.xml')).find(r=>r.type.endsWith('/theme')&&r.mode!=='External'),themeXML=await colorZip.file(themeRel?resolvePart('xl/workbook.xml',themeRel.target):'xl/theme/theme1.xml')?.async('string'),stylesXML=await colorZip.file('xl/styles.xml')?.async('string'),resolveColor=createColorResolver(themeXML,stylesXML);
   const normalStyle=await readDefaultStyleModel(ExcelJS.Workbook,stylesXML,themeXML),normalVisible={verticalAlign:'bottom',...readStyle(normalStyle,resolveColor)},normalIndex=rememberStyle({style:normalStyle},normalVisible);

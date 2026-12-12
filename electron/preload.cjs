@@ -13,7 +13,9 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze({
   },
   writeClipboard: payload => ipcRenderer.invoke('sheet:write-clipboard', payload),
   pasteClipboard: () => ipcRenderer.invoke('sheet:paste-clipboard'),
-  openFile: documentId => ipcRenderer.invoke('sheet:open-file', documentId),
+  windowSlot: () => ipcRenderer.invoke('sheet:window-slot'),
+  newWindow: () => ipcRenderer.invoke('sheet:new-window'),
+  openFile: (documentId, occupied = false) => ipcRenderer.invoke('sheet:open-file', documentId, !!occupied),
   takeRequestedFile: () => ipcRenderer.invoke('sheet:take-requested-file'),
   onOpenRequested: listener => {
     if (typeof listener !== 'function') throw new TypeError('A file-open listener is required.');

@@ -24,9 +24,19 @@ const book=()=>page.evaluate(()=>sheetStudio.getWorkbook());
 const cells=()=>page.evaluate(()=>sheetStudio.getWorkbook().sheets.find(s=>s.id===sheetStudio.getWorkbook().activeSheetId).cells);
 const enter=async(ref,value,commit=true)=>{await go(ref);await page.keyboard.type(value);if(commit){await page.keyboard.press('Enter');await settle();}};
 const home=()=>page.getByRole('button',{name:'홈',exact:true}).click();
-const menu=action=>app.evaluate(({BrowserWindow},action)=>BrowserWindow.getAllWindows()[0].webContents.send('sheet:menu-action',action),action);
+const menu=async action=>{
+ const win=await app.browserWindow(page);
+ try{await win.evaluate((win,action)=>win.webContents.send('sheet:menu-action',action),action);}
+ finally{await win.dispose();}
+};
 const record=label=>{checks.push(label);console.log('PASS:',label);};
-async function fresh(){await page.getByRole('button',{name:'파일',exact:true}).click();await page.locator('[data-action=new]').click();await page.getByRole('button',{name:'새로 만들기',exact:true}).click();await home();await settle();}
+async function fresh(){
+ const old=page,next=app.waitForEvent('window');
+ await old.getByRole('button',{name:'파일',exact:true}).click();await old.locator('[data-action=new]').click();
+ page=await next;page.on('pageerror',e=>errors.push(e.message));await page.locator('.cell').first().waitFor();
+ const closed=old.waitForEvent('close');await old.evaluate(()=>window.close());await closed;
+ await home();await settle();
+}
 async function clipboardPaste(payload){await page.evaluate(payload=>{const data=new DataTransfer();data.setData('text/plain',payload.text);data.setData('text/html',payload.html||'');document.querySelector('#grid').dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data}));},payload);}
 async function externalPaste(ref,text){await go(ref);await app.evaluate(({},text)=>{globalThis.journeyClipboard={text,html:''};},text);await clipboardPaste({text});await settle();}
 async function copy(ref,cut=false){await go(ref);await home();await page.getByRole('button',{name:cut?'잘라내기':'복사',exact:true}).click();await settle();}
@@ -50,7 +60,7 @@ async function verifyInvoice(){
  assert.equal(await page.evaluate(()=>sheetStudio.evaluateAsync('A1')),12900);
 }
 try{
- await launch();await fresh();
+ await launch();await assertBlankStart(page);
  await reversible('paste a Korean invoice with numbers and formulas',()=>externalPaste('A1','항목\t수량\t단가\t금액\n연필\t2\t1200\t=B2*C2\n공책\t3\t3500\t=B3*C3'));
  await go('A1:D1');await reversible('format a selected header and undo/redo',()=>page.getByRole('button',{name:'굵게',exact:true}).click());
  await go('A1:D3');await reversible('apply all borders as one undo step',async()=>{await page.getByRole('button',{name:'테두리',exact:true}).click();await page.locator('[data-border-preset=all]').click();await page.getByRole('button',{name:'적용',exact:true}).click();});
@@ -74,7 +84,7 @@ try{
  await reversible('cut followed by inserted rows cannot delete a shifted neighbor',()=>paste('B1'));assert.equal((await cells()).A2.raw,'keep');assert.equal((await cells()).A3.raw,'move');
  await copy('A3',true);await enter('A3','new source');await paste('C1');assert.equal((await cells()).A3.raw,'new source');assert.equal((await cells()).C1.raw,'move');record('editing the cut source preserves the newer value');
  await copy('A3',true);await page.getByRole('button',{name:'새 시트',exact:true}).click();await reversible('cut between sheets in the same document still moves cells',()=>paste('B2'));assert.equal((await book()).sheets[0].cells.A3,undefined);assert.equal((await cells()).B2.raw,'new source');
- await copy('B2',true);await open(xlsx);await home();await paste('C1');assert.equal((await cells()).A1.raw,'=SUM(Sheet1!D2:D3)');assert.equal((await cells()).C1.raw,'new source');record('cut followed by opening a workbook cannot delete its existing cells');
+ await copy('B2',true);await fresh();await open(xlsx);await home();await paste('C1');assert.equal((await cells()).A1.raw,'=SUM(Sheet1!D2:D3)');assert.equal((await cells()).C1.raw,'new source');record('cut followed by opening a workbook cannot delete its existing cells');
 
  // Hold only the file chooser response, keeping the real renderer export,
  // IPC and disk writer. Exercise native commands while a save is outstanding.

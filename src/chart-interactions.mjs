@@ -22,7 +22,10 @@ export function installChartInteractions({grid,getChart,getZoom,getScroll=()=>({
   grid.addEventListener('pointermove',event=>{
     if(!gesture||gesture.pointerId!==event.pointerId)return;
     const g=gesture,chart=getChart(g.id);if(!chart)return finish(true);
-    const scale=getZoom()/100,scroll=getScroll(),dx=(event.clientX-g.startX+scroll.left-g.scrollX)/scale,dy=(event.clientY-g.startY+scroll.top-g.scrollY)/scale;
+    const scale=getZoom()/100,scroll=getScroll();
+    // Fractional device pixels can add subpixel noise to an integral drag.
+    const delta=n=>Math.round(n/scale*1000)/1000;
+    const dx=delta(event.clientX-g.startX+scroll.left-g.scrollX),dy=delta(event.clientY-g.startY+scroll.top-g.scrollY);
     if(!g.captured){if(Math.abs(dx)+Math.abs(dy)<3)return;grid.setPointerCapture(event.pointerId);g.captured=true;}
     Object.assign(chart,g.edge?resizeChart(g.rect,g.edge,dx,dy):{...g.rect,x:Math.max(0,g.rect.x+dx),y:Math.max(0,g.rect.y+dy)});render();
   });
@@ -38,6 +41,5 @@ export function installChartInteractions({grid,getChart,getZoom,getScroll=()=>({
     const step=event.shiftKey?1:10,dx=event.key==='ArrowLeft'?-step:event.key==='ArrowRight'?step:0,dy=event.key==='ArrowUp'?-step:event.key==='ArrowDown'?step:0;
     const before=chartRect(chart),next=resizeChart(before,edge,dx,dy);if(JSON.stringify(before)===JSON.stringify(next))return;
     checkpoint();Object.assign(chart,next);changed();
-    requestAnimationFrame(()=>[...grid.querySelectorAll('[data-chart-resize]')].find(el=>el.closest('[data-chart]').dataset.chart===id&&el.dataset.chartResize===edge)?.focus());
   },true);
 }

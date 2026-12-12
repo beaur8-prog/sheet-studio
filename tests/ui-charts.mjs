@@ -22,6 +22,8 @@ const undo=async()=>{await page.locator('#grid').focus();await page.keyboard.pre
 const redo=async()=>{await page.locator('#grid').focus();await page.keyboard.press(key+'+Shift+z');await settle();};
 const zoom=async value=>{await page.locator('#zoom').evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));},value);await settle();};
 async function drag(edge,dx,dy,{cancel=false}={}){
+  // An asynchronous calculation can also replace the resize handle.
+  await page.evaluate(()=>sheetStudio.whenIdle());
   // Scrolling/zoom rebuilds chart DOM on animation frames. Measure after that render.
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const handle=page.locator('[data-chart-resize="'+edge+'"]').first();
@@ -68,7 +70,11 @@ try{
   if(application){const file=path.join(root,'.package/chart-document.sheet.json');await application.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},file);await page.locator('[data-tab="파일"]').click();await page.locator('[data-action="save-json"]').click();await page.waitForFunction(()=>document.querySelector('.toast')?.textContent==='파일을 저장했습니다.');json=await fs.readFile(file);}
   else{await page.locator('[data-tab="파일"]').click();const event=page.waitForEvent('download');await page.locator('[data-action="save-json"]').click();json=await fs.readFile(await (await event).path());}
   const doc=JSON.parse(json.toString());assert.deepEqual(doc.sheets[0].charts[0],saved);
-  await page.locator('#file-input').setInputFiles({name:'다시.sheet.json',mimeType:'application/json',buffer:json});await page.waitForFunction(()=>document.querySelector('.chart-card h3')?.textContent==='분기 매출');assert.deepEqual(await chart(),saved);
+  await page.locator('#file-input').setInputFiles({name:'다시.sheet.json',mimeType:'application/json',buffer:json});
+  // The original chart already has this title. Wait for the change handler
+  // to finish importing before sending the legacy file to the same input.
+  await page.waitForFunction(()=>!document.querySelector('#file-input').files.length&&!document.querySelector('.workbook-busy'));
+  await page.waitForFunction(()=>document.querySelector('.chart-card h3')?.textContent==='분기 매출');assert.deepEqual(await chart(),saved);
   delete doc.sheets[0].charts[0].width;delete doc.sheets[0].charts[0].height;
   await page.locator('#file-input').setInputFiles({name:'이전.sheet.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(doc))});
   await page.waitForFunction(()=>document.querySelector('.chart-card')?.style.width==='500px');

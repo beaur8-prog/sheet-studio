@@ -9,7 +9,8 @@ export function scrollGeometry(total,viewport,cap=MAX_SCROLL_EXTENT){
 }
 export function createVerticalScroll(grid,surface){
   let total=0;
-  const geometry=()=>scrollGeometry(total,grid.clientHeight),top=()=>geometry().toLogical(grid.scrollTop),setTop=value=>{grid.scrollTop=geometry().toPhysical(value);};
+  // Chromium constrains the physical surface, including Windows DPI scaling.
+  const geometry=()=>scrollGeometry(total,grid.clientHeight,Math.min(MAX_SCROLL_EXTENT,Math.floor(33_500_000/Math.max(1,globalThis.devicePixelRatio||1)))),top=()=>geometry().toLogical(grid.scrollTop),setTop=value=>{grid.scrollTop=geometry().toPhysical(value);};
   grid.addEventListener('wheel',event=>{
     const g=geometry();if(g.ratio<=1||event.defaultPrevented||event.ctrlKey||grid.ownerDocument.body.dataset.dimensionResize)return;
     const unit=event.deltaMode===1?25:event.deltaMode===2?grid.clientHeight:1;

@@ -78,9 +78,9 @@ function fractionValue(value,tokens){
 export function formatNumericSection(value,section,{negative=false,decimals=null}={}){
   if(!section)return '########';
   if(!section.code)return '';
-  if(/^general$/i.test(section.code))return (negative?'-':'')+String(Number(value.toPrecision(12)));
+  if(/^general$/i.test(section.code))return (negative?'-':'')+String(Number.isSafeInteger(value)?value:Number(value.toPrecision(15)));
   if(section.tokens.some(t=>t.kind==='text')&&!section.tokens.some(placeholder))return (negative?'-':'')+String(value);
-  const tokens=section.tokens,first=tokens.findIndex(placeholder);if(first<0){let text='';for(let i=0;i<tokens.length;i++){if(tokens.slice(i,i+7).length===7&&tokens.slice(i,i+7).every(t=>t.kind==='code')&&tokens.slice(i,i+7).map(t=>t.text).join('').toLowerCase()==='general'){text+=(negative?'-':'')+String(Number(value.toPrecision(12)));i+=6;}else text+=tokens[i].text;}return text;}
+  const tokens=section.tokens,first=tokens.findIndex(placeholder);if(first<0){let text='';for(let i=0;i<tokens.length;i++){if(tokens.slice(i,i+7).length===7&&tokens.slice(i,i+7).every(t=>t.kind==='code')&&tokens.slice(i,i+7).map(t=>t.text).join('').toLowerCase()==='general'){text+=(negative?'-':'')+String(Number.isSafeInteger(value)?value:Number(value.toPrecision(15)));i+=6;}else text+=tokens[i].text;}return text;}
   const percent=tokens.filter(t=>symbol(t,'%')).length;value*=100**percent;
   let end=tokens.length-1;while(end>=first&&!placeholder(tokens[end]))end--;
   const slash=tokens.findIndex(t=>symbol(t,'/'));if(slash>first){let d=slash+1;while(placeholder(tokens[d])||tokens[d]?.kind==='code'&&/^[1-9]$/.test(tokens[d].text))d++;if(d>slash+1)end=Math.max(end,d-1);}

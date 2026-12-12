@@ -19,9 +19,25 @@ const filters = [
   { name: 'CSV', extensions: ['csv'] },
   { name: 'Sheet Studio', extensions: ['sheet.json', 'json'] },
 ];
-let win, quitting = false, closing = null, recoveryReady = false;
-let nativeOperationPending = false;
+const editors = new Map();
 const fileOpenRequests = new FileOpenRequests();
+let quitting = false, lastActive;
+function activeWindow() {
+  const focused = BrowserWindow.getFocusedWindow();
+  return editors.has(focused) ? focused : editors.has(lastActive) ? lastActive : editors.keys().next().value;
+}
+function fileKey(file) {
+  const full = path.resolve(file).normalize('NFC');
+  return process.platform === 'win32' || process.platform === 'darwin' ? full.toLowerCase() : full;
+}
+function ownerOf(file) {
+  const key = fileKey(file);
+  for (const [win,state] of editors) if (state.source === key || state.writing === key) return win;
+}
+function show(win) {
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+}
 const rendererPath = path.join(__dirname, '../dist/index.html');
 const rendererURL = pathToFileURL(rendererPath).href;
 app.setName('Sheet Studio');
@@ -36,24 +52,31 @@ if (process.platform === 'linux') {
 if (process.platform === 'win32') app.setAppUserModelId('local.lattice.sheetstudio');
 if (process.env.SHEET_STUDIO_DATA) app.setPath('userData', path.resolve(process.env.SHEET_STUDIO_DATA));
 const fileLocations = createFileLocations({ stateFile: path.join(app.getPath('userData'), 'file-locations.json'), documents: app.getPath('documents') });
-const updates = createStudioUpdater({ app, dialog, shell, Notification, id: 'sheet', getWindow: () => win });
+const updates = createStudioUpdater({ app, dialog, shell, Notification, id: 'sheet', getWindow: activeWindow });
 function installMenu() {
-  const template = applicationMenu(process.platform, action => win?.webContents.send('sheet:menu-action', action)) || [];
-  template.push({ label: '도움말', submenu: updateMenu(updates.getState(), mode => win?.webContents.send('sheet:menu-action', 'updates-'+mode), updates.setAutomatic) });
+  const template = applicationMenu(process.platform, action => activeWindow()?.webContents.send('sheet:menu-action', action)) || [];
+  template.push({ label: '도움말', submenu: updateMenu(updates.getState(), mode => activeWindow()?.webContents.send('sheet:menu-action', 'updates-'+mode), updates.setAutomatic) });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 let menuAutomatic;
 updates.onChange(() => {
   const state = updates.getState();
-  if (win && !win.isDestroyed()) win.webContents.send('sheet:update-state', state);
+  for (const win of editors.keys()) if (!win.isDestroyed()) win.webContents.send('sheet:update-state', state);
   if (state.automatic !== menuAutomatic) { menuAutomatic = state.automatic; installMenu(); }
 });
 
 function trusted(event) {
-  if (event.sender !== win?.webContents || event.senderFrame !== win.webContents.mainFrame ||
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!editors.has(win) || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame ||
       event.senderFrame.url.split('#')[0] !== rendererURL) throw new Error('허용되지 않는 앱 요청입니다.');
+  return editors.get(win);
 }
 
+ipcMain.handle('sheet:window-slot', event => trusted(event).slot);
+ipcMain.handle('sheet:new-window', event => {
+  trusted(event);
+  if (!quitting) launchEditor();
+});
 ipcMain.handle('sheet:app-version', event => { trusted(event); return app.getVersion(); });
 ipcMain.handle('sheet:update-state', event => { trusted(event); return updates.getState(); });
 ipcMain.handle('sheet:update-action', async (event, command, value) => {
@@ -69,23 +92,24 @@ ipcMain.handle('sheet:update-action', async (event, command, value) => {
   return updates.getState();
 });
 
-function notifyFileOpenRequests() {
-  if (fileOpenRequests.size && win && !win.isDestroyed()) win.webContents.send('sheet:open-requested');
+function launchEditor(file) {
+  const existing = file && ownerOf(file);
+  if (existing) { show(existing); return; }
+  void createWindow(file).catch(error => {
+    if (!editors.size) return startupError(error);
+    dialog.showErrorBox('새 창을 열 수 없습니다', error.message);
+  });
 }
-
-function showEditorForFileOpen() {
-  if (!app.isReady()) return;
-  if (!win) { void createWindow().catch(startupError); return; }
-  if (win.isMinimized()) win.restore();
-  win.show(); win.focus(); notifyFileOpenRequests();
+function dispatchFiles() {
+  if (!app.isReady() || quitting) return;
+  while (fileOpenRequests.size) launchEditor(fileOpenRequests.take());
 }
-
 async function withNativeOperation(event, operation) {
-  trusted(event);
-  if (nativeOperationPending) throw Error('다른 파일 작업이 끝난 후 다시 시도하세요.');
-  nativeOperationPending = true;
-  try { return await operation(); }
-  finally { nativeOperationPending = false; notifyFileOpenRequests(); }
+  const state = trusted(event);
+  if (state.pending) throw Error('다른 파일 작업이 끝난 후 다시 시도하세요.');
+  state.pending = true;
+  try { return await operation(state); }
+  finally { state.pending = false; }
 }
 
 async function readWorkbookFile(file) {
@@ -97,24 +121,53 @@ async function readWorkbookFile(file) {
   return { name: path.basename(file), data: new Uint8Array(data), locationToken: fileLocations.stage(file), ...(originToken ? { originToken } : {}) };
 }
 
+async function readForEditor(state, file) {
+  state.source = fileKey(file);
+  try {
+    const data = await readWorkbookFile(file);
+    state.token = data.locationToken;
+    return data;
+  } catch (error) { state.source = undefined; throw error; }
+}
 ipcMain.handle('sheet:take-requested-file', (event, ...args) => {
-  trusted(event);
+  const state = trusted(event);
   if (args.length) throw TypeError('파일 열기 요청에는 경로나 인수가 필요하지 않습니다.');
-  if (!fileOpenRequests.size || nativeOperationPending || closing) return null;
-  return withNativeOperation(event, () => readWorkbookFile(fileOpenRequests.take()));
+  if (!state.request || state.closing) return null;
+  return withNativeOperation(event, state => {
+    const file = state.request;
+    state.request = null;
+    return readForEditor(state, file);
+  });
 });
 
-ipcMain.handle('sheet:open-file', (event, documentId) => withNativeOperation(event, async () => {
+ipcMain.handle('sheet:open-file', (event, documentId, occupied) => withNativeOperation(event, async state => {
   const directory = await fileLocations.directory(documentId);
   prepareFileDialogLocation(systemPreferences, directory);
-  const result = await dialog.showOpenDialog(win, { title: '통합 문서 열기', defaultPath: directory, properties: ['openFile'], filters });
-  if (result.canceled || !result.filePaths.length) return null;
-  return readWorkbookFile(result.filePaths[0]);
+  const result = await dialog.showOpenDialog(state.win, {
+    title: '통합 문서 열기', defaultPath: directory, properties: ['openFile','multiSelections'], filters
+  });
+  if (result.canceled || state.win.isDestroyed()) return null;
+  let first;
+  for (const file of result.filePaths) {
+    const existing = ownerOf(file);
+    if (existing) { show(existing); continue; }
+    if (!occupied && !state.source && !first) {
+      first = file;
+      state.source = fileKey(file);
+    } else launchEditor(file);
+  }
+  return first ? readForEditor(state, first) : null;
 }));
 
-ipcMain.handle('sheet:confirm-file', async (event, payload) => { trusted(event); await fileLocations.confirm(payload); });
+ipcMain.handle('sheet:confirm-file', async (event, payload) => {
+  const state = trusted(event);
+  if (!state.token || payload?.token !== state.token) throw Error('이 창의 파일 요청이 아닙니다.');
+  state.token = undefined;
+  if (payload.failed) { state.source = undefined; return; }
+  await fileLocations.confirm(payload);
+});
 
-ipcMain.handle('sheet:save-file', (event, payload) => withNativeOperation(event, async () => {
+ipcMain.handle('sheet:save-file', (event, payload) => withNativeOperation(event, async state => {
   if (!payload || typeof payload.name !== 'string' || !(payload.data instanceof Uint8Array || Array.isArray(payload.data)) ||
       payload.data.length > MAX_FILE_BYTES || Array.isArray(payload.data) && payload.data.some(value => !Number.isInteger(value) || value < 0 || value > 255)) {
     throw new Error('저장할 파일 데이터가 올바르지 않습니다.');
@@ -124,24 +177,30 @@ ipcMain.handle('sheet:save-file', (event, payload) => withNativeOperation(event,
   const extension = basename.toLowerCase().endsWith('.sheet.json') ? 'json' : path.extname(basename).slice(1);
   const directory = await fileLocations.directory(payload.documentId);
   prepareFileDialogLocation(systemPreferences, directory);
-  const result = await dialog.showSaveDialog(win, {
+  const result = await dialog.showSaveDialog(state.win, {
     title: payload.copyOnly?'기능을 제외한 XLSX 사본 저장':'통합 문서 저장', defaultPath: path.join(directory, basename),
     filters: [{ name: extension === 'xlsx' ? 'Excel 통합 문서' : extension.toUpperCase(), extensions: [extension || 'xlsx'] }],
   });
   if (result.canceled || !result.filePath) return null;
-  if(payload.copyOnly)await fileLocations.assertCopyTarget(payload.documentId,result.filePath,payload.protectedName);
-  const tempPath = path.join(path.dirname(result.filePath), '.' + path.basename(result.filePath) + '.' + randomUUID() + '.tmp');
+  const owner = ownerOf(result.filePath);
+  if (owner && owner !== state.win) throw Error('다른 창에 열려 있는 파일입니다. 다른 이름으로 저장하세요.');
+  state.writing = fileKey(result.filePath);
   try {
-    await fs.writeFile(tempPath, Buffer.from(payload.data), { flag: 'wx' });
-    // XLSM exports keep their internet-origin marker when one is present.
-    if(extension==='xlsm')await vba.markExport(tempPath,Buffer.from(payload.data),payload.originToken);
-    await fs.rename(tempPath, result.filePath);
-  } catch (error) {
-    await fs.unlink(tempPath).catch(() => {});
-    throw error;
-  }
-  await fileLocations.remember(payload.documentId, result.filePath);
-  return result.filePath;
+    if(payload.copyOnly)await fileLocations.assertCopyTarget(payload.documentId,result.filePath,payload.protectedName);
+    const tempPath = path.join(path.dirname(result.filePath), '.' + path.basename(result.filePath) + '.' + randomUUID() + '.tmp');
+    try {
+      await fs.writeFile(tempPath, Buffer.from(payload.data), { flag: 'wx' });
+      // XLSM exports keep their internet-origin marker when one is present.
+      if(extension==='xlsm')await vba.markExport(tempPath,Buffer.from(payload.data),payload.originToken);
+      await fs.rename(tempPath, result.filePath);
+    } catch (error) {
+      await fs.unlink(tempPath).catch(() => {});
+      throw error;
+    }
+    await fileLocations.remember(payload.documentId, result.filePath);
+    if (!payload.copyOnly && extension !== 'csv') state.source = state.writing;
+    return result.filePath;
+  } finally { state.writing = undefined; }
 }));
 
 for(const [name,handler] of Object.entries({vbaProbe:()=>vba.probe(),vbaStart:payload=>vba.start(payload),vbaStatus:id=>vba.status(id),vbaCommand:payload=>vba.command(payload.id,payload.command),vbaResult:id=>vba.result(id),vbaCancel:id=>vba.cancel(id)})){
@@ -149,14 +208,14 @@ for(const [name,handler] of Object.entries({vbaProbe:()=>vba.probe(),vbaStart:pa
 }
 
 ipcMain.on('sheet:set-title', (event, title) => {
-  trusted(event);
+  const {win} = trusted(event);
   if (typeof title === 'string') win.setTitle(title.slice(0, 250).replace(/[\r\n]/g, ' '));
 });
 
 ipcMain.on('sheet:close-ready', (event, result) => {
-  trusted(event);
+  const state = trusted(event), {closing, win} = state;
   if (!closing || result?.id !== closing.id) return;
-  clearTimeout(closing.timer); const mode = closing.mode; closing = null;
+  clearTimeout(closing.timer); const mode = closing.mode; state.closing = null;
   if (result.error) {
     quitting = false;
     void updates.cancelInstall();
@@ -165,27 +224,29 @@ ipcMain.on('sheet:close-ready', (event, result) => {
   }
   if (mode === 'reload') { win.webContents.reload(); return; }
   win.destroy();
-  if (quitting) app.quit();
+  if (quitting && !editors.size) app.quit();
 });
-ipcMain.on('sheet:recovery-ready', event => { trusted(event); recoveryReady = true; });
+ipcMain.on('sheet:recovery-ready', event => { trusted(event).ready = true; });
 
 ipcMain.handle('sheet:write-clipboard', (event, payload) => {
   trusted(event);
   if (!payload || typeof payload.text !== 'string' || typeof payload.html !== 'string' || Buffer.byteLength(payload.text) > 10*1024*1024 || Buffer.byteLength(payload.html) > 10*1024*1024) throw new Error('복사할 표 데이터가 너무 큽니다.');
   clipboard.write({ text: payload.text, html: payload.html });
 });
-ipcMain.handle('sheet:paste-clipboard', event => { trusted(event); win.webContents.paste(); });
+ipcMain.handle('sheet:paste-clipboard', event => { trusted(event).win.webContents.paste(); });
 
 ipcMain.handle('sheet:edit-text', (event, action) => {
-  trusted(event);
+  const {win} = trusted(event);
   const methods = { undo: 'undo', redo: 'redo', cut: 'cut', copy: 'copy', paste: 'paste', 'select-all': 'selectAll' };
   if (!Object.hasOwn(methods, action)) throw new Error('허용되지 않는 편집 요청입니다.');
   win.webContents[methods[action]]();
 });
 
-async function createWindow() {
-  recoveryReady = false;
-  win = new BrowserWindow({
+async function createWindow(file) {
+  const used = new Set(Array.from(editors.values(), state => state.slot));
+  let slot = 0;
+  while (used.has(slot)) slot++;
+  const win = new BrowserWindow({
     width: 1540, height: 970, minWidth: 1000, minHeight: 650,
     title: 'Sheet Studio', backgroundColor: '#202020', show: false, autoHideMenuBar: true,
     icon: path.join(__dirname, 'app.png'),
@@ -194,31 +255,41 @@ async function createWindow() {
       nodeIntegration: false, sandbox: true, webviewTag: false,
     },
   });
+  const state = {win, slot, request:file, source:file && fileKey(file)};
+  editors.set(win, state);
+  win.on('focus', () => { lastActive = win; });
+  win.on('closed', () => {
+    clearTimeout(state.closing?.timer);
+    editors.delete(win);
+    if (lastActive === win) lastActive = undefined;
+  });
   installMenu();
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', event => event.preventDefault());
   win.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   win.webContents.session.setPermissionCheckHandler(() => false);
-  const window = win;
   const flushBefore = mode => {
-    if (closing) return;
+    if (state.closing) return;
     const id = randomUUID();
     const timer = setTimeout(() => {
-      closing = null; quitting = false;
+      state.closing = null; quitting = false;
       void updates.cancelInstall();
       dialog.showErrorBox('자동 복구 저장 대기', '저장을 마치지 못해 창을 유지했습니다. 문서를 파일로 저장한 뒤 다시 종료하세요.');
     }, 60000);
-    closing = {id, timer, mode}; window.webContents.send('sheet:before-close', id);
+    state.closing = {id, timer, mode}; win.webContents.send('sheet:before-close', id);
   };
-  window.webContents.on('will-prevent-unload', () => { flushBefore('reload'); });
-  window.on('close', event => {
-    if (window.webContents.isCrashed() || !window.webContents.getURL() || !recoveryReady) return;
+  win.webContents.on('will-prevent-unload', () => { flushBefore('reload'); });
+  win.on('close', event => {
+    if (win.webContents.isCrashed() || !win.webContents.getURL() || !state.ready) return;
     event.preventDefault(); flushBefore('close');
   });
-  window.on('blur', () => { if (!window.webContents.isDestroyed()) window.webContents.send('sheet:window-blur'); });
+  win.on('blur', () => { if (!win.webContents.isDestroyed()) win.webContents.send('sheet:window-blur'); });
   win.once('ready-to-show', () => win.show());
-  await win.loadFile(rendererPath);
-  win.on('closed', () => { win = null; });
+  try { await win.loadFile(rendererPath); }
+  catch (error) {
+    if (!win.isDestroyed()) win.destroy();
+    throw error;
+  }
 }
 
 function startupError(error) {
@@ -233,14 +304,16 @@ if (!app.requestSingleInstanceLock()) {
   // Finder may send open-file before ready or before the renderer subscribes.
   app.on('open-file', (event, filename) => {
     event.preventDefault();
-    if (fileOpenRequests.add(filename)) showEditorForFileOpen();
+    if (fileOpenRequests.add(filename)) dispatchFiles();
   });
   fileOpenRequests.addArguments(process.argv, process.cwd());
   app.on('second-instance', (_event, argv, workingDirectory) => {
     fileOpenRequests.addArguments(argv, workingDirectory);
-    showEditorForFileOpen();
+    if (fileOpenRequests.size) dispatchFiles();
+    else if (activeWindow()) show(activeWindow());
+    else launchEditor();
   });
-  app.whenReady().then(async () => { await createWindow(); await updates.start(); }).catch(startupError);
+  app.whenReady().then(async () => { if (fileOpenRequests.size) dispatchFiles(); else if (!editors.size) await createWindow(); await updates.start(); }).catch(startupError);
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) void createWindow().catch(startupError); });
   app.on('before-quit', () => { quitting = true; });
   app.on('window-all-closed', () => { if(process.platform!=='darwin')vba.closeAll().finally(()=>app.quit()); });

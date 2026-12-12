@@ -16,8 +16,9 @@ test('time entry supports seconds and milliseconds and remains a fraction of a d
   for(const [raw,seconds] of [['00:00',0],['12:30',45000],['23:59:59',86399],['13:45:30.125',49530.125]])assert.ok(Math.abs(Number(calendarEntry(raw,time).raw)-seconds/86400)<1e-12,raw);
   for(const raw of ['24:00','25:00','12:60','12:30:60','12:30:00.1234','12:30 AM','1:2'])assert.equal(calendarEntry(raw,time),null,raw);
 });
-test('General, explicit General, Text, quoted values and formulas retain their types; validation can opt in a General destination',()=>{
-  for(const style of [{},{format:'general'},{format:'general',numberFormat:'yyyy-mm-dd'},{format:'text'},{numberFormat:'@'}])assert.equal(calendarEntry('2026-11-05',style),null);
+test('General recognizes ISO dates while Text, quoted values and formulas retain their types',()=>{
+  for(const style of [{},{format:'general'}])assert.equal(calendarEntry('2026-11-05',style).raw,'46331');
+  for(const style of [{format:'general',numberFormat:'yyyy-mm-dd'},{format:'text'},{numberFormat:'@'}])assert.equal(calendarEntry('2026-11-05',style),null);
   assert.equal(calendarEntry("'2026-11-05",date),null);assert.equal(calendarEntry('=DATE(2026,11,5)',date),null);
   assert.deepEqual(calendarEntry('2026-11-05',{}, {kind:'date'}),{raw:'46331',style:{format:'date',numberFormat:'yyyy-mm-dd'}});
   assert.deepEqual(calendarEntry('12:30',{}, {kind:'time'}),{raw:String(12.5/24),style:{format:'date',numberFormat:'hh:mm'}});

@@ -497,6 +497,13 @@ function runCalculation(ctx,compute){
     }
   }finally{ctx.frame=null;ctx.waiting=null;ctx.scheduling=false;}
 }
+// Collapse only cancellation noise on the scale of the operands, never a
+// fixed absolute epsilon (small nonzero amounts and integer IDs matter).
+function sameNumber(a,b){
+  if(a===b)return true;
+  if(Number.isInteger(a)&&Number.isInteger(b))return false;
+  return Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=Number.EPSILON*Math.max(Math.abs(a),Math.abs(b));
+}
 function compare(left, right) {
   left = checked(left); right = checked(right);
   if (left === BLANK) left = typeof right === 'string' ? '' : typeof right === 'boolean' ? false : 0;
@@ -508,6 +515,7 @@ function compare(left, right) {
     const rank = { number: 0, string: 1, boolean: 2 };
     return rank[typeof left] < rank[typeof right] ? -1 : 1;
   }
+  if(typeof left==='number'&&sameNumber(left,right))return 0;
   return left === right ? 0 : left < right ? -1 : 1;
 }
 function evaluateNode(node, ctx, depth) {
@@ -571,6 +579,7 @@ function evaluateNodeUncached(node, ctx, depth) {
       return ({ '=': order === 0, '<>': order !== 0, '<': order < 0, '>': order > 0, '<=': order <= 0, '>=': order >= 0 })[node.op];
     }
     const a = numeric(left), b = numeric(right);
+    if ((node.op==='-'&&sameNumber(a,b))||(node.op==='+'&&sameNumber(a,-b)))return 0;
     if (node.op === '/' && b === 0) fail('#DIV/0!');
     return finite(({ '+': () => a + b, '-': () => a - b, '*': () => a * b, '/': () => a / b, '^': () => a ** b })[node.op]());
     };

@@ -39,7 +39,7 @@ async function handle(type, data) {
   if(type==='import-preview'){if(prepared?.token!==data.token)throw Error('파일 열기 작업이 만료되었습니다. 다시 여세요.');return {token:data.token,book:prepared.book,description:prepared.description};}
 
   if (type === 'load') {
-    store = await openRecoveryStore(data.android ? {databaseName:'sheet-studio-android-recovery',retainDocuments:true} : undefined);
+    store = await openRecoveryStore(data.android ? {databaseName:'sheet-studio-android-recovery',retainDocuments:true} : {slot:data.slot||0});
     let recoveryAvailable, migrated = false;
     const previousId = typeof data.documentId==='string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(data.documentId) ? data.documentId : undefined;
     if (data.fresh) {
@@ -50,6 +50,7 @@ async function handle(type, data) {
         recoveryAvailable = await store.startBlank(previousId); migrated = true;
       }
       book = createWorkbook();
+      if(data.slot)book.name='통합 문서'+(data.slot+1);
     } else {
       const recovered = await store.load();
       if (recovered) book = validateWorkbook(recovered);
@@ -63,8 +64,9 @@ async function handle(type, data) {
     book.activeSheetId=openingSheetId(book);
     return {book, description: describe(book), migrated, recoveryAvailable, revision};
   }
+  if(type==='window-recoveries')return store.windows();
   if (type === 'recover') {
-    const recovered = await store.recover(data.documentId);
+    const recovered = data.key ? await store.recoverWindow(data.key) : await store.recover(data.documentId);
     if (!recovered) return null;
     const loaded = validateWorkbook(recovered.book);loaded.activeSheetId=openingSheetId(loaded);const token = crypto.randomUUID(); prepared = {token, book: loaded};
     return {book: loaded, description: describe(loaded), token, documentId: recovered.documentId};

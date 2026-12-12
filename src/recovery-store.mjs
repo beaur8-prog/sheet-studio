@@ -9,7 +9,11 @@ export const workbookMetadata = book => ({...book, sheets: book.sheets.map(({cel
 const request = req => new Promise((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
 const completed = tx => new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onabort = () => reject(tx.error || Error('자동 복구 저장이 취소되었습니다.')); tx.onerror = () => {}; });
 
-export async function openRecoveryStore({databaseName = RECOVERY_DB, retainDocuments = false, maxDocuments = 20} = {}) {
+export async function openRecoveryStore({databaseName = RECOVERY_DB, slot = 0, retainDocuments = false, maxDocuments = 20} = {}) {
+  // Slot zero keeps the original desktop storage keys. Each window owns its
+  // generation IDs, including when it restores a snapshot from another slot.
+  const suffix = slot ? ':' + slot : '';
+  const currentKey = 'current' + suffix, previousKey = 'previous' + suffix;
   const opening = indexedDB.open(databaseName, 1);
   opening.onupgradeneeded = () => {
     opening.result.createObjectStore('state');
@@ -20,13 +24,13 @@ export async function openRecoveryStore({databaseName = RECOVERY_DB, retainDocum
   let saved = null, previous = null, fresh = false, documents = new Map();
   async function readState() {
     const tx = db.transaction('state', 'readonly'), done = completed(tx), state = tx.objectStore('state');
-    [saved, previous] = await Promise.all([request(state.get('current')), request(state.get('previous'))]);
+    [saved, previous] = await Promise.all([request(state.get(currentKey)), request(state.get(previousKey))]);
     if(retainDocuments){const all=await request(state.getAll());documents=new Map(all.filter(item=>item?.documentId).map(item=>[item.documentId,item]));if(saved?.documentId)documents.set(saved.documentId,saved);}
     await done;
   }
-  async function read(snapshot) {
+  async function read(snapshot, transaction) {
     if (!snapshot) return null;
-    const tx = db.transaction('chunks', 'readonly'), done = completed(tx);
+    const tx = transaction || db.transaction('chunks', 'readonly'), done = completed(tx);
     const book = {...snapshot.metadata, sheets: snapshot.metadata.sheets.map(sheet => ({...sheet, cells: {}}))};
     const jobs = book.sheets.map(async sheet => {
       const generation = snapshot.generations[sheet.id];
@@ -44,6 +48,23 @@ export async function openRecoveryStore({databaseName = RECOVERY_DB, retainDocum
     });
     await Promise.all(jobs); await done; return book;
   }
+  const desktopKey = key => typeof key === 'string' && /^(current|previous)(:\d+)?$/.test(key);
+  async function windows() {
+    const state = db.transaction('state').objectStore('state');
+    const [keys,records] = await Promise.all([request(state.getAllKeys()),request(state.getAll())]);
+    return keys.flatMap((key,i) => desktopKey(key) ? [{
+      key, name: records[i].metadata.name, slot: Number(key.split(':')[1] || 0),
+      previous: key.startsWith('previous'), updatedAt: records[i].updatedAt || 0
+    }] : []).sort((a,b) => b.updatedAt-a.updatedAt);
+  }
+  async function recoverWindow(key) {
+    if (!desktopKey(key)) throw Error('복구 문서가 올바르지 않습니다.');
+    // Read metadata and chunks in a single snapshot while another window can save.
+    const tx=db.transaction(['state','chunks']);
+    const item=await request(tx.objectStore('state').get(key));
+    if(!item)return null;
+    return {book:await read(item,tx),documentId:key===currentKey||key===previousKey?item.documentId:undefined};
+  }
   async function load() { await readState(); fresh = false; return read(saved); }
   // A cold launch reads only metadata. Keep the old chunks untouched until the
   // first edit is saved, then retain their snapshot as the previous document.
@@ -51,7 +72,7 @@ export async function openRecoveryStore({databaseName = RECOVERY_DB, retainDocum
     await readState(); fresh = true;
     if (saved && !saved.documentId && documentId) {
       const next = {...saved, documentId}, tx = db.transaction('state', 'readwrite'), done = completed(tx);
-      tx.objectStore('state').put(next, 'current'); await done; saved = next;
+      tx.objectStore('state').put(next, currentKey); await done; saved = next;
     }
     return !!(saved || previous);
   }
@@ -106,9 +127,9 @@ export async function openRecoveryStore({databaseName = RECOVERY_DB, retainDocum
       }
       await Promise.all(patches);
       for (const generation of obsolete) store.delete(IDBKeyRange.bound([generation, 0], [generation, BUCKETS - 1]));
-      const next = {metadata, generations, ...(documentId ? {documentId} : {}),...(retainDocuments?{updatedAt:Date.now()}: {})};
-      if (publish) tx.objectStore('state').put(next, 'current');
-      if (fresh && retained) tx.objectStore('state').put(retained, 'previous');
+      const next = {metadata, generations, ...(documentId ? {documentId} : {}), updatedAt:Date.now()};
+      if (publish) tx.objectStore('state').put(next, currentKey);
+      if (fresh && retained) tx.objectStore('state').put(retained, previousKey);
       if(retainDocuments){if(saved?.documentId&&saved.documentId!==documentId)tx.objectStore('state').put(saved,'document:'+saved.documentId);tx.objectStore('state').put(next,'document:'+documentId);}
       await done; saved = next; previous = retained; fresh = false;
       if(retainDocuments)documents.set(documentId,next);
@@ -128,5 +149,5 @@ export async function openRecoveryStore({databaseName = RECOVERY_DB, retainDocum
     for(const generation of Object.values(target.generations||{}))if(!retained.has(generation))tx.objectStore('chunks').delete(IDBKeyRange.bound([generation,0],[generation,BUCKETS-1]));
     await done;await readState();
   }
-  return {load, startBlank, recover, save, list, forget, get documentId() { return saved?.documentId; }, close: () => db.close()};
+  return {load, startBlank, windows, recoverWindow, recover, save, list, forget, get documentId() { return saved?.documentId; }, close: () => db.close()};
 }
