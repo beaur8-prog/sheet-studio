@@ -2,7 +2,8 @@ import './android.css';
 import {createAndroidFullscreen} from './android-fullscreen.mjs';
 import {androidInsets,androidViewportFrame,androidHeaderCutout} from './android-viewport.mjs';
 import {createViewerRail,modeIcon} from './viewer-ui.mjs';
-import {androidEditorLayout} from './editor-layout.mjs';
+import {androidEditorLayout,androidTabletWindow} from './editor-layout.mjs';
+import {installAndroidAdaptiveMenu} from './android-adaptive-menu.mjs';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const button = (id, label, cls = '') => `<button type="button" data-mobile="${id}" class="${cls}">${label}</button>`;
@@ -14,19 +15,21 @@ export function installAndroidUI(api) {
   const root = document.querySelector('#app'), shell = document.querySelector('#grid-shell');
   const header = document.createElement('header'), summary = document.createElement('div'), nav = document.createElement('nav'), tools = document.createElement('div');
   header.className = 'android-header';
-  header.innerHTML = '<div class="android-header-start">'+button('open','열기') + '<button class="android-title" data-mobile="info"><strong></strong><small></small></button></div><div class="android-header-end">' + button('address','A1','android-header-address') + button('mode',modeIcon('view')+'<span>뷰어</span>') + button('more','더보기')+'</div>';
+  header.innerHTML = '<div class="android-header-start">'+button('open','열기') + '<button class="android-title" data-mobile="info"><strong></strong><small></small></button></div><div class="android-header-end">' + button('address','A1','android-header-address') + button('mode',modeIcon('view')+'<span>뷰어</span>') + button('tools','도구') + button('more','더보기')+'</div>';
   summary.className = 'android-selection';
   summary.setAttribute('role','status');summary.setAttribute('aria-live','polite');
   summary.innerHTML = '<button class="android-address" data-mobile="address" aria-label="셀 주소 또는 범위로 이동"></button><button data-mobile="detail" aria-label="선택 셀 상세 보기"></button>';
-  tools.className = 'android-tools';tools.setAttribute('aria-label','편집 도구');
+  tools.className = 'android-tools';tools.id='android-quick-tools';tools.setAttribute('aria-label','편집 도구');
   tools.innerHTML = [['select-range','범위 선택'],['aggregate-sum','Σ 합계'],['aggregate-average','평균'],['function','함수'],['edit-cell','셀 입력'],['bold','굵게'],['align-center','가운데 맞춤'],['copy','복사'],['paste','붙여넣기'],['cell-format','셀 서식'],['text-color','글자색'],['fill-color','배경색'],['borders','테두리'],['column-filter','이 열 필터'],['validation-list','입력 목록'],['undo','실행 취소'],['redo','다시 실행'],['save','사본 저장']].map(([id,label])=>button(id,label)).join('');
   nav.className = 'android-nav';nav.setAttribute('aria-label','주요 명령');
   nav.innerHTML = button('find','찾기') + button('sheets','시트') + button('view','보기 설정') + button('select-range','범위 선택','android-primary');
   root.prepend(header,summary,tools);root.append(nav);document.querySelector('.titlebar').insertAdjacentHTML('beforeend',button('more','⋯','android-desktop-more'));
   const formulaBar=document.querySelector('.formula-bar'),entryTools=document.createElement('div'),entryAddress=document.createElement('span');
-  entryTools.className='android-entry-tools';entryTools.setAttribute('aria-label','입력과 수식 바로가기');
+  entryTools.className='android-entry-tools';entryTools.id='android-entry-tools';entryTools.setAttribute('aria-label','입력과 수식 바로가기');
   entryTools.innerHTML=button('aggregate-sum','Σ 합계')+button('aggregate-average','평균')+button('function','함수')+button('keyboard','123')+button('next-cell','다음 ↓');
-  entryAddress.className='android-entry-address';formulaBar.prepend(entryAddress);formulaBar.append(entryTools);
+  entryAddress.className='android-entry-address';formulaBar.prepend(entryAddress);formulaBar.insertAdjacentHTML('beforeend',button('tools','도구','android-entry-toggle'));formulaBar.append(entryTools);
+  const tablet=androidTabletWindow({nativeTablet:window.__studioHostConfig?.tablet===true,screenWidth:screen.width,screenHeight:screen.height,width:innerWidth,height:innerHeight});
+  const adaptive=installAndroidAdaptiveMenu({root,getState:api.state,layoutChanged:()=>api.layoutChanged({focus:false})});
   const formula=document.querySelector('#formula');formula.setAttribute('enterkeyhint','enter');formula.setAttribute('autocomplete','off');formula.setAttribute('autocorrect','off');formula.setAttribute('autocapitalize','off');
   const done=formulaBar.querySelector('[data-action=commit-edit]'),cancel=formulaBar.querySelector('[data-action=cancel-edit]');
   done.textContent='완료';done.setAttribute('aria-label','입력 완료');cancel.textContent='취소';
@@ -75,11 +78,12 @@ export function installAndroidUI(api) {
   }
   function refresh() {
     const state=api.state(),view=viewer;
-    const desktop=androidEditorLayout({preference:editorPreference,width:layoutWidth,height:layoutHeight,finePointer:window.matchMedia('(any-pointer: fine)').matches,keyboard:state.hardware||hardwareConnected})==='desktop';
+    const desktop=androidEditorLayout({preference:editorPreference,width:layoutWidth,height:layoutHeight,tablet,finePointer:window.matchMedia('(any-pointer: fine)').matches,keyboard:state.hardware||hardwareConnected})==='desktop';
     const enteringDesktop=desktop&&!document.body.classList.contains('android-desktop-input');document.body.classList.toggle('android-desktop-input',desktop);document.body.classList.toggle('android-desktop-editor',desktop&&!view);if(desktop)document.body.classList.remove('android-ribbon-open');if(enteringDesktop&&!state.cellEditing&&document.activeElement.id==='grid')api.hardware(true);
     document.body.classList.toggle('viewer-mode',view);rail.refresh(view);rail.setEditable(true);
     document.body.classList.toggle('android-view',state.mode==='view');document.body.classList.toggle('android-edit',state.mode==='edit');
     document.body.classList.toggle('android-cell-editing',state.cellEditing);
+    const frame=androidViewportFrame(window);adaptive.refresh({width:frame.width,height:frame.height,desktop,viewer:view});
     entryAddress.textContent=state.editAddress||state.rangeLabel;
     header.querySelector('[data-mobile=address]').textContent=state.rangeLabel;
     entryTools.querySelector('[data-mobile=keyboard]').textContent=state.inputMode==='decimal'?'가/ABC':'123';
@@ -89,6 +93,7 @@ export function installAndroidUI(api) {
     for(const control of [header.querySelector('[data-mobile=mode]')]){control.innerHTML=modeIcon(view?'edit':'view')+'<span>'+(view?'편집':'뷰어')+'</span>';control.setAttribute('aria-label',view?'편집 모드로 전환':'전체화면 뷰어 모드');control.setAttribute('aria-pressed',String(view));}
     const titleMode=document.querySelector('[data-action=viewer-toggle]');titleMode.innerHTML=modeIcon(view?'edit':'view');titleMode.title=titleMode.ariaLabel=view?'편집 모드로 전환 (Esc)':'전체화면 뷰어 모드';titleMode.setAttribute('aria-pressed',String(view));
     tools.hidden=view||state.mode==='view'||state.cellEditing;
+    header.querySelector('[data-mobile=tools]').hidden=state.mode==='view';
     summary.hidden=state.cellEditing;
     const address=summary.querySelector('[data-mobile=address]'),detail=summary.querySelector('[data-mobile=detail]'),text=state.display||'빈 셀 · 상세 보기';
     if(address.textContent!==state.rangeLabel)address.textContent=state.rangeLabel;
@@ -147,7 +152,7 @@ export function installAndroidUI(api) {
       case 'mode':await setMode(viewer?'edit':'view');break;
       case 'read-only':await api.changeMode(api.state().mode==='view'?'edit':'view');break;
       case 'editor-layout':{
-        const dialog=modal('편집 화면','<p>작은 창에서는 터치 입력을 유지합니다. 충분히 넓은 창의 자동 배치는 마우스·외부 키보드에 맞춥니다.</p><div class="android-list">'+['auto','touch','desktop'].map(key=>'<button data-editor-layout="'+key+'">'+({auto:'자동',touch:'터치 편집',desktop:'데스크톱 편집'})[key]+'</button>').join('')+'</div>');
+        const dialog=modal('편집 화면','<p>태블릿과 데스크톱 편집은 분할 창에서도 같은 기능을 유지하며, 화면 높이가 부족하면 도구를 접습니다. 스마트폰이나 큰 터치 버튼을 원하면 터치 편집을 선택하세요.</p><div class="android-list">'+['auto','touch','desktop'].map(key=>'<button data-editor-layout="'+key+'">'+({auto:'자동',touch:'터치 편집',desktop:'데스크톱 편집'})[key]+'</button>').join('')+'</div>');
         dialog.addEventListener('click',event=>{const b=event.target.closest('[data-editor-layout]');if(b){editorPreference=b.dataset.editorLayout;localStorage.setItem('sheet-studio.android-editor-layout',editorPreference);dialog.remove();refresh();}});return;
       }
       case 'edit-cell':api.editCell();break;
@@ -159,7 +164,8 @@ export function installAndroidUI(api) {
       case 'column-filter':await api.columnFilter();break;
       case 'select-range':rangeArmed=true;break;
       case 'fit':api.fit();break;
-      case 'ribbon':document.body.classList.toggle('android-ribbon-open');break;
+      case 'tools':adaptive.toggleTools();return;
+      case 'ribbon':if(document.body.classList.contains('android-desktop-editor'))adaptive.toggleRibbon();else adaptive.touchRibbon();return;
       case 'share':await api.share();break;
       default:await api.command(id);
     }
@@ -283,5 +289,5 @@ export function installAndroidUI(api) {
   viewport();void Promise.resolve(api.viewerChanged?.(viewer)).catch(error=>toast(error.message));
   // Register inset listeners before a native host can synchronously reply.
   void fullscreen.initialize().catch(error=>toast(error.message));
-  return {refresh, detail, context,setMode,isViewer:()=>viewer, cancelGesture:()=>{candidate=null;touches.clear();finishRange(true);}};
+  return {refresh, detail, context,setMode,tabChanged:adaptive.tabChanged,toggleRibbon:adaptive.toggleRibbon,isViewer:()=>viewer, cancelGesture:()=>{candidate=null;touches.clear();finishRange(true);}};
 }

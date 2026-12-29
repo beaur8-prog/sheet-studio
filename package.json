@@ -1,6 +1,6 @@
 {
   "name": "lattice-sheet-studio",
-  "version": "0.7.53",
+  "version": "0.7.54",
   "description": "Independent local spreadsheet editor with formulas and XLSX exchange",
   "author": "Sheet Studio",
   "private": true,
@@ -31,7 +31,8 @@
     "test:android:width": "npm run build && node tests/android-number-width.mjs",
     "test:android:average": "npm run build && node tests/android-average-range.mjs",
     "test:android:print": "npm run build && node tests/android-print.mjs",
-    "test:zoom": "npm run build && node tests/zoom-gestures.mjs"
+    "test:zoom": "npm run build && node tests/zoom-gestures.mjs",
+    "test:android:adaptive": "npm run build && node tests/android-adaptive-menu.mjs"
   },
   "dependencies": {
     "@formulajs/formulajs": "4.6.1",

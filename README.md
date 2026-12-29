@@ -1,5 +1,7 @@
 # Sheet Studio
 
+**개발 0.7.54 · Android 자동 메뉴 조절:** 좁은 태블릿에서도 PC 편집 명령을 유지하고, 도구 그룹을 좌우로 넘깁니다. 가로 화면·키보드 표시로 높이가 부족하면 도구를 접으며 긴 화면에서의 선택을 복원합니다. [구현·검증](docs/ANDROID-ADAPTIVE-MENUS-20261229.md). 공개 배포는 별도 요청 때 수행합니다.
+
 모든 플랫폼의 최종 소스·배포 이력은 **main**에 반영합니다. [main 기준 배포 절차](docs/RELEASE-POLICY.md).
 
 **[Windows 다운로드](https://github.com/beaur8-prog/sheet-studio/releases/tag/v0.7.51)** · **[Mac 다운로드](https://github.com/beaur8-prog/sheet-studio/releases/tag/v0.7.50)** · [설치·사용자 가이드](docs/USER-GUIDE.md) · [버전별 수정 내역](docs/CHANGELOG.md)

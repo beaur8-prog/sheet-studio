@@ -177,3 +177,67 @@ body.sheet-android { font-family:system-ui,sans-serif;font-size:14px;overscroll-
 /* Mouse operations in wide Android windows use the existing desktop engine. */
 .sheet-android.android-desktop-input:not(.viewer-mode) .col-resize,.sheet-android.android-desktop-input:not(.viewer-mode) .row-resize,.sheet-android.android-desktop-input:not(.viewer-mode) .chart-resize,.sheet-android.android-desktop-input:not(.viewer-mode) .chart-delete,.sheet-android.android-desktop-input:not(.viewer-mode) .chart-settings { display:block!important }
 .sheet-android.android-desktop-input:not(.viewer-mode) .filter-arrow,.sheet-android.android-desktop-input:not(.viewer-mode) .validation-list-button { visibility:visible;pointer-events:auto }
+
+/* Adapt Android chrome, never the worksheet scale or stored dimensions. */
+.sheet-android .android-header-start,.sheet-android .android-header-end { gap:2px }
+.sheet-android .android-header-start { min-width:0;overflow:hidden }
+.sheet-android .android-header-end { max-width:75% }
+.sheet-android .android-header-end button { padding-inline:4px }
+.sheet-android .android-tools { scrollbar-width:thin;scroll-snap-type:x proximity }
+.sheet-android .android-tools>button { scroll-snap-align:start }
+.sheet-android .android-entry-toggle { order:2;flex:0 0 48px;padding:0!important }
+.sheet-android.android-desktop-editor .android-entry-toggle { display:none }
+.sheet-android.android-quick-tools-collapsed .android-tools,
+.sheet-android.android-quick-tools-collapsed .android-entry-tools { display:none!important }
+.sheet-android.android-short-window .android-title small { display:none }
+.sheet-android.android-short-window .android-selection,.sheet-android.android-short-window .android-nav { display:none!important }
+.sheet-android.android-short-window:not(.android-desktop-editor) .android-entry-tools { display:flex;flex-basis:100%;overflow-x:auto }
+.sheet-android.android-short-window:not(.android-desktop-editor) .android-entry-tools>button { order:initial;flex:1 0 auto }
+.sheet-android .android-entry-toggle { display:none }
+.sheet-android.android-cell-editing:not(.android-desktop-editor) .android-entry-toggle { display:block }
+.sheet-android .android-ribbon-pager,.sheet-android .android-ribbon-toggle { display:none }
+.sheet-android .android-ribbon-pager[hidden],.sheet-android .android-ribbon-toggle[hidden] { display:none!important }
+.sheet-android.android-desktop-editor .titlebar { gap:4px;padding-inline:max(4px,var(--android-safe-left,0px)) max(4px,var(--android-safe-right,0px)) }
+.sheet-android.android-desktop-editor .titlebar .quick { gap:0;margin-left:0;flex-shrink:0 }
+.sheet-android.android-desktop-editor .book-title { flex:1;min-width:0;max-width:none;width:0 }
+.sheet-android.android-desktop-editor .tabs,.sheet-android.android-ribbon-open .tabs { scrollbar-width:thin;flex-shrink:0;gap:0 }
+.sheet-android.android-desktop-editor .tabs { height:36px;min-height:36px;scrollbar-width:none }
+.sheet-android.android-desktop-editor :is([data-tab="개발 도구"],[data-tab="페이지 레이아웃"]),.sheet-android.android-ribbon-open :is([data-tab="개발 도구"],[data-tab="페이지 레이아웃"]) { display:none }
+.sheet-android.android-desktop-editor .statusbar { white-space:nowrap;overflow-x:auto;scrollbar-width:none }
+.sheet-android.android-desktop-editor .statusbar>* { flex-shrink:0 }
+.sheet-android.android-desktop-editor .tabs .tab,.sheet-android.android-ribbon-open .tabs .tab { flex-shrink:0 }
+.sheet-android.android-desktop-editor .ribbon,.sheet-android.android-ribbon-open .ribbon { scrollbar-width:none;padding-right:0;overflow-x:auto;overflow-y:hidden;flex-shrink:0 }
+.sheet-android.android-desktop-editor .ribbon .group,.sheet-android.android-ribbon-open .ribbon .group { flex-shrink:0 }
+.sheet-android.android-desktop-editor .android-ribbon-pager,.sheet-android.android-ribbon-open .android-ribbon-pager {
+ display:flex;position:sticky;right:0;z-index:2;align-self:stretch;flex:0 0 44px;flex-direction:column;justify-content:flex-end;margin-left:auto;background:var(--ribbon);border-left:1px solid var(--line)
+}
+.sheet-android .android-ribbon-pager button { flex:0 1 42px;min-height:36px!important;min-width:44px!important;padding:0;font-size:24px }
+.sheet-android .ribbon .group :is(button,input,select) { scroll-margin-inline-end:48px }
+.sheet-android.android-desktop-editor .android-ribbon-toggle,.sheet-android.android-ribbon-open .android-ribbon-toggle { display:block;position:sticky;right:0;z-index:2;flex:0 0 40px;min-width:40px!important;min-height:30px!important;background:var(--chrome);margin-left:auto;font-size:20px }
+.sheet-android.android-ribbon-open:not(.android-desktop-editor):not(.viewer-mode) .tabs { display:flex;min-height:36px;height:36px;overflow-x:auto }
+.sheet-android.android-ribbon-open:not(.android-desktop-editor):not(.viewer-mode) .ribbon { display:flex;height:184px;min-height:184px;padding:4px 0 4px 4px }
+.sheet-android.android-ribbon-open:not(.android-desktop-editor) .ribbon .group-content { height:auto;min-height:144px }
+.sheet-android.android-ribbon-collapsed .ribbon { display:none!important }
+.sheet-android.android-ribbon-temporary:not(.viewer-mode) .ribbon { display:flex!important;position:absolute;left:0;right:0;top:var(--android-ribbon-top);z-index:25;box-shadow:0 6px 12px #0005 }
+.sheet-android.android-short-window.android-desktop-editor .titlebar { height:36px;min-height:calc(36px + var(--android-safe-top,0px)) }
+.sheet-android.android-short-window.android-desktop-editor .sheetbar,.sheet-android.android-short-window.android-desktop-editor .statusbar { display:none!important }
+@media(max-width:839px){
+ .sheet-android.android-desktop-editor .titlebar .title-info,.sheet-android.android-desktop-editor .search-command { display:none }
+ .sheet-android.android-desktop-editor .tab { padding-inline:8px }
+ .sheet-android .android-header-end [data-mobile=mode] span { display:none }
+}
+@media(max-width:599px){
+ .sheet-android.android-desktop-editor .brand { display:none }
+ .sheet-android.android-desktop-editor .titlebar .book-title { text-align:left }
+ .sheet-android.android-desktop-editor .tabs .save-top { min-width:36px!important;max-width:40px;overflow:hidden;font-size:0;padding:4px }
+ .sheet-android.android-desktop-editor .formula-bar { padding-inline:2px;gap:0 }
+ .sheet-android.android-desktop-editor .formula-bar .name-box { width:64px;flex-shrink:0 }
+ .sheet-android.android-desktop-editor .statusbar input[type=range] { width:80px }
+ .sheet-android .android-header-end { max-width:65% }
+}
+@media(max-width:359px){
+ .sheet-android .android-header { padding-inline:2px;gap:0 }
+ .sheet-android .android-header-start,.sheet-android .android-header-end { gap:0 }
+ .sheet-android .android-header-end .android-header-address { display:none!important }
+ .sheet-android .android-tools>button { padding-inline:6px }
+}
