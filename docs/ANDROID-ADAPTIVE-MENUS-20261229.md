@@ -26,9 +26,24 @@ Word Studio의 [3a3d008](https://github.com/beaur8-prog/word-studio/commit/3a3d0
 
 `tests/android-adaptive-menu.mjs`는 수정 전/후 동일 조건의 화면을 기록하고, 320·420·600px 태블릿에서 모든 기존 탭의 첫 그룹부터 마지막 그룹까지 실제 버튼으로 이동한다. 세로 잘림, 그룹 초기화, 임시 펼침·고정·접기, 편집 중 입력/커서와 한글 조합, Enter로 다음 셀 입력, 문서·선택·이력 보존을 검사한다.
 
-Windows·Mac·Linux UA의 동일 Chromium 화면은 수정 전과 픽셀이 같았다(버전 표시 마스킹). 기존 Android 편집·저장/실패·복구·접근성·전체화면/뷰어 검사를 함께 재검증했다. 물리 Android 기기와 외부 키보드는 연결하지 않았으며 Chrome 화면 시뮬레이션 결과와 구분한다.
+Windows·Mac·Linux UA의 동일 Chromium 화면은 수정 전과 픽셀이 같았다. 복구 저장 완료를 기다린 후 검사 화면의 버전 표시를 기준 버전으로 맞추고 마스킹했다. 실제 앱의 버전 표시는 0.7.54다. 기존 Android 편집·저장/실패·복구·접근성·전체화면/뷰어 검사를 함께 재검증했다. 물리 Android 기기와 외부 키보드는 연결하지 않았으며 Chrome 화면 시뮬레이션 결과와 구분한다.
 
-정확한 검사 수와 Android 설치본 빌드 결과는 최종 검증 후 추가한다.
+| 검사 | 결과 |
+| --- | --- |
+| 소스 단위 검사 | 567개 중 566 통과, Windows 전용 1개 제외, 실패 0 |
+| Android 기존 회귀 | 15 시나리오 그룹 통과 |
+| 편집·뷰어 모드 | 8 시나리오 그룹 통과 |
+| 자동 메뉴 검사 | 화면 조건 12개, 기능 그룹 4개 통과 |
+| 데스크톱 비교 | Windows·Mac·Linux UA 화면 3개 픽셀 동일 |
+| 함수 문서 정합성 | 384개 일치 |
+| Android Debug APK·검사 APK | 빌드 성공 |
+| Android API 35 네이티브 회귀 | 10개 모두 통과 |
+
+[최종 Android CI](https://github.com/beaur8-prog/office-studio/actions/runs/52427201112)는 Sheet 런타임 `6a2c7cc4cc818ac854dfdf6f8db1a6f13f517127`과 Office 호스트 `844acb4a44a71476b7b65314482d48835ec91518`을 고정해 실행했다. 실제 Android 창·IME 표시/연속 입력·Esc/뒤로가기·복구·숫자 표시/마우스 크기 조절·시스템 인쇄/PDF·확대/축소 검사가 통과했다. 화면 크기별 수치는 위 Chrome 시뮬레이션에서 측정한 값이며, 네이티브 검사는 별도로 실행한 기존 회귀 10개다.
+
+첫 네이티브 실행은 Android 자체의 전체화면 최초 안내가 앱의 첫 탭을 가려 1개가 실패했다. 격리 에뮬레이터 준비 단계에서 OS 안내 확인 상태를 설정한 뒤 같은 10개 검사를 재실행했다. 앱 코드에 OS 설정 변경을 넣거나 앱 검사 조건을 완화하지 않았다. [호스트 검증 기록](https://github.com/beaur8-prog/office-studio/blob/main/android/qa/results/sheet-adaptive-menu-20261229.md).
+
+검사는 별도 `.qa` 앱 ID에서 수행했다. 공개 APK·Android 배포 버전·서명·리토스 링크와 사용자 프로필/문서/클립보드는 변경하지 않았다. 실제 Android 태블릿·DeX, 외부 키보드와 물리 프린터 검증은 남아 있다.
 
 ## 화면 비교
 
