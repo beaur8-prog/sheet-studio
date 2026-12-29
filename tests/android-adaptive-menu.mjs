@@ -51,6 +51,11 @@ try{
  if(!baseline){
   // Auto tablet detection and split windows retain the same command set.
   await boot({tablet:true,width:1280,height:800});assert.equal(await page.locator('.titlebar').isVisible(),true);
+  await resize(420,800);const rangeBook=await page.evaluate(()=>JSON.stringify({book:sheetStudio.getWorkbook(),history:sheetStudio.historyStats(),dirty:sheetStudio.isDirty()}));
+  await page.locator('.android-desktop-more').tap();assert.equal(await page.getByRole('button',{name:'범위 선택',exact:true}).count(),1,'tablet PC menus must keep touch range selection reachable');await page.getByRole('button',{name:'범위 선택',exact:true}).tap();await idle();
+  const handle=await page.locator('[data-range-handle=end]').boundingBox();assert.ok(handle,'explicit tablet touch range handles must remain visible');const target=await page.locator('#android-cell-2-1').boundingBox(),touch=await context.newCDPSession(page);
+  await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:handle.x+handle.width/2,y:handle.y+handle.height/2,id:0}]});await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:target.x+target.width/2,y:target.y+target.height/2,id:0}]});await page.waitForTimeout(60);await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await idle();assert.equal(await page.evaluate(()=>sheetStudio.getSelection().r2),2);assert.equal(await page.evaluate(()=>sheetStudio.getSelection().c2),1);assert.equal(await page.evaluate(()=>JSON.stringify({book:sheetStudio.getWorkbook(),history:sheetStudio.historyStats(),dirty:sheetStudio.isDirty()})),rangeBook);await page.evaluate(()=>sheetStudio.select(0,0));
+  console.log('PASS tablet touch range: explicit PC-menu selection handles and real touch drag preserve book/history');
   const names=()=>page.locator('.tabs .tab').evaluateAll(els=>els.filter(el=>getComputedStyle(el).display!=='none').map(el=>el.textContent));
   const originalTabs=await names(),original=await snapshot();
   for(const width of [600,420,320]){

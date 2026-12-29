@@ -104,7 +104,7 @@ export function installAndroidUI(api) {
     const rects=api.selectionRects(),first=rects[0],last=rects.at(-1);
     handles.forEach((el,i)=>{
       const q=i?last:first,selection=api.selection(),multiple=selection.r!==selection.r2||selection.c!==selection.c2;
-      el.hidden=desktop||!q||state.cellEditing||state.chartSheet||!multiple&&!rangeArmed;
+      el.hidden=desktop&&!rangeArmed||!q||state.cellEditing||state.chartSheet||!multiple&&!rangeArmed;
       if(q){el.style.left=Math.max(24,Math.min(shell.clientWidth-24,q.x+(i?q.w:0)))+'px';el.style.top=Math.max(24,Math.min(shell.clientHeight-24,q.y+(i?q.h:0)))+'px';}
     });
   }
@@ -131,7 +131,7 @@ export function installAndroidUI(api) {
   }
   function more() {
     const s=api.state();
-    modal('문서 메뉴',`<div class="android-list">${button('open','파일 열기')}${button('new','새 통합 문서')}${button('recover','미저장 문서 복구')}${button('find','찾기')}${button('sheets','시트')}${button('view','보기 설정')}${button('mode',viewer?'편집 화면으로':'전체화면 뷰어')+button('read-only',s.mode==='edit'?'읽기 전용으로 전환':'편집 허용')}${button('share','공유')}${button('print','인쇄 / PDF')}${button('address','셀·범위로 이동')}${button('detail','선택 셀 상세')}${button('charts','차트 목록·크게 보기')}${s.mode==='edit'?button('save','XLSX 사본 저장')+button('save-json','앱 문서 사본 저장')+button('save-csv','CSV 사본 저장')+button('editor-layout','편집 화면: '+({auto:'자동',touch:'터치',desktop:'데스크톱'}[editorPreference]||'자동'))+button('ribbon','태블릿 리본 펼치기/접기'):''}${fullscreen.canToggle()?button('fullscreen',fullscreen.active()?'시스템 전체화면 복원':'시스템 전체화면'):''}${button('compatibility','파일 호환성')}${button('shortcuts','키보드 단축키')}${button('info','문서 정보')}</div>`);
+    modal('문서 메뉴',`<div class="android-list">${button('open','파일 열기')}${button('new','새 통합 문서')}${button('recover','미저장 문서 복구')}${button('find','찾기')}${button('sheets','시트')}${button('view','보기 설정')}${button('mode',viewer?'편집 화면으로':'전체화면 뷰어')+button('read-only',s.mode==='edit'?'읽기 전용으로 전환':'편집 허용')}${button('share','공유')}${button('print','인쇄 / PDF')}${button('address','셀·범위로 이동')}${button('select-range','범위 선택')}${button('detail','선택 셀 상세')}${button('charts','차트 목록·크게 보기')}${s.mode==='edit'?button('save','XLSX 사본 저장')+button('save-json','앱 문서 사본 저장')+button('save-csv','CSV 사본 저장')+button('editor-layout','편집 화면: '+({auto:'자동',touch:'터치',desktop:'데스크톱'}[editorPreference]||'자동'))+button('ribbon','태블릿 리본 펼치기/접기'):''}${fullscreen.canToggle()?button('fullscreen',fullscreen.active()?'시스템 전체화면 복원':'시스템 전체화면'):''}${button('compatibility','파일 호환성')}${button('shortcuts','키보드 단축키')}${button('info','문서 정보')}</div>`);
   }
   function context() {
     const edit=api.state().mode==='edit';
