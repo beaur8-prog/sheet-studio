@@ -21,6 +21,7 @@ async function boot({android=true,tablet=false,preference='auto',platform='Windo
  page=await context.newPage();page.setDefaultTimeout(10000);page.on('pageerror',e=>errors.push(e.message));await page.goto(url);await page.waitForFunction(()=>!!window.sheetStudio);await idle();
  await page.locator('#file-input').setInputFiles({name:'responsive.sheet.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(book))});await page.waitForFunction(()=>sheetStudio.getWorkbook().name==='Responsive QA');await idle();
  await page.addStyleTag({content:'.toast{visibility:hidden!important}'});await page.evaluate(()=>document.fonts.ready);
+ if(!android){await page.waitForFunction(()=>document.querySelector('#save-state').textContent==='이 기기에 저장됨');await page.locator('#app-version').evaluate(el=>el.textContent='v0.7.53');await idle();}
 }
 const snapshot=()=>page.evaluate(()=>JSON.stringify({book:sheetStudio.getWorkbook(),selection:sheetStudio.getSelection(),history:sheetStudio.historyStats(),dirty:sheetStudio.isDirty()}));
 async function measure(name){
@@ -36,7 +37,7 @@ try{
  for(const platform of ['Windows','Mac','Linux']){
   await boot({android:false,platform,width:1280,height:800});const name='desktop-'+platform.toLowerCase();await measure(name);
   assert.equal(await page.locator('.android-header').count(),0);assert.equal(await page.locator('.android-ribbon-pager').count(),0);
-  if(compare)assert.deepEqual(await fs.readFile(path.join(output,name+'.png')),await fs.readFile(path.join(root,'test-results/android-adaptive-menu/before',name+'.png')),platform+' desktop pixels changed');
+  if(compare)assert.ok((await fs.readFile(path.join(output,name+'.png'))).equals(await fs.readFile(path.join(root,'test-results/android-adaptive-menu/before',name+'.png'))),platform+' desktop pixels changed; compare the saved before/after PNGs');
  }
  await boot({tablet:true,preference:'desktop',width:1280,height:800});const original=await snapshot();
  for(const [width,height] of [[1280,800],[600,800],[420,800],[320,800],[600,340]]){
