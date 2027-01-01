@@ -15,7 +15,7 @@ try{
   await fs.mkdir(path.join(root,'test-results'),{recursive:true});await page.locator('.cell').first().waitFor();
   const row=Array(100).fill(longText?'매출자료를다루는반복문자열':'1').join(','),csv='marker-0,'+row.slice(row.indexOf(',')+1)+'\n'+(row+'\n').repeat(9999);
   const started=Date.now();await page.locator('#file-input').setInputFiles({name:'find-million.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});await page.waitForFunction(()=>sheetStudio.historyStats().cells===1000000);await settle();await page.evaluate(()=>sheetStudio.flushRecovery());record({case:'million-cell import',kind:longText?'mixed Korean text':'numbers',ms:Date.now()-started,rssMiB:await memory()});
-  const baselineHistory=await page.evaluate(()=>sheetStudio.historyStats().bytes);await page.locator('.search-command').click();await page.locator('#find-whole').check();
+  const baselineHistory=await page.evaluate(()=>sheetStudio.historyStats().bytes);await page.keyboard.press('ControlOrMeta+f');await page.locator('#find-whole').check();
   for(let i=0;i<cycles;i++){
     await page.locator('#find-text').fill('marker-'+i);await page.locator('#replace-text').fill('marker-'+(i+1));
     await page.evaluate(()=>{globalThis.findGaps=[];let last=performance.now();globalThis.findTimer=setInterval(()=>{const now=performance.now();findGaps.push(now-last);last=now;},20);});

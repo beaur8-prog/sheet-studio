@@ -20,7 +20,7 @@ try{
  if(!desktop)await page.goto('http://127.0.0.1:5192');await page.locator('#cells .cell').first().waitFor();
  await page.locator('#file-input').setInputFiles({name:'매출.csv',mimeType:'text/csv',buffer:Buffer.from('지역,상품,매출,수량\n동부,A,10,1\n동부,A,20,2\n동부,B,30,3\n서부,A,100,4\n서부,B,,5')});
  await page.waitForFunction(()=>sheetStudio.getWorkbook().sheets[0].cells.A1?.raw==='지역');
- await go('A1:D6');await page.getByRole('button',{name:'삽입',exact:true}).click();await page.getByRole('button',{name:'피벗테이블',exact:true}).click();
+ await go('A1:D6');await page.getByRole('button',{name:'삽입',exact:true}).click();await page.locator('#ribbon [data-action=pivot]').click();
  const dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:'+ 열 추가',exact:true}).click();
  await dialog.getByLabel('열 필드 1',{exact:true}).selectOption('상품');
  await dialog.getByLabel('값 필드 1',{exact:true}).selectOption('매출');
@@ -36,7 +36,7 @@ try{
  await page.screenshot({path:'test-results/pivot-report.png'});
  await page.evaluate(()=>sheetStudio.flushRecovery());await page.reload();await page.locator('#pivot-bar').waitFor();assert.equal(await value('D4'),47.5);
  let saved;
- if(desktop){const file=path.join(root,'.package','pivot-ui-export.xlsx');await application.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},file);await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('.toast')?.textContent==='파일을 저장했습니다.');saved=await fs.readFile(file);}
+ if(desktop){const file=path.join(root,'.package','pivot-ui-export.xlsx');await application.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},file);await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('.toast')?.textContent.includes('파일을 저장했습니다.'));saved=await fs.readFile(file);}
  else{const downloadPromise=page.waitForEvent('download');await page.locator('#save').click();const download=await downloadPromise;saved=await fs.readFile(await download.path());}
  await page.locator('#file-input').setInputFiles({name:'피벗.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:saved});
  await page.waitForFunction(()=>sheetStudio.getWorkbook().name==='피벗');assert.equal(await value('D4'),47.5);

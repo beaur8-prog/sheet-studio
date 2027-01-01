@@ -20,7 +20,7 @@ async function open(){await go('B1:B5');await page.locator('[data-tab="삽입"]'
 async function apply(label){const dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:label,exact:true}).click();await dialog.waitFor({state:'detached'});await settle();}
 async function configure(i,{name,values,categories='A2:A5',color='#4472c4',size}){await field(i,'name').fill(name);await field(i,'values').fill(values);await field(i,'categories').fill(categories);await field(i,'color').fill(color);if(size)await field(i,'size').fill(size);}
 async function editChart(index){await page.locator('[data-edit-chart="'+(await charts())[index].id+'"]').click();await ready();}
-async function save(file){await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},file);await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('.toast')?.textContent==='파일을 저장했습니다.');}
+async function save(file){await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},file);await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('.toast')?.textContent.includes('파일을 저장했습니다.'));}
 try{
  await fs.mkdir(path.join(root,'test-results'),{recursive:true});await page.locator('.cell').first().waitFor();const book=createWorkbook(),sheet=book.sheets[0];book.name='Explicit chart series';sheet.cells={A1:{raw:'항목'},B1:{raw:'실적'},D1:{raw:'목표'}};
  for(let i=0;i<4;i++){sheet.cells['A'+(i+2)]={raw:['가','나','다','라'][i]};sheet.cells['B'+(i+2)]={raw:String((i+1)*10)};sheet.cells['D'+(i+2)]={raw:String((i+1)*12)};sheet.cells['F'+(i+2)]={raw:String(i+1)};}

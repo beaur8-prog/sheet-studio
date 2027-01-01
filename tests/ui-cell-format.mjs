@@ -25,13 +25,21 @@ try{
  const b=createWorkbook();b.name='format regression';for(const key of ['A1','A2','B1','B2','C1'])b.sheets[0].cells[key]={raw:key};b.sheets[0].cells.B2.style={italic:true,color:'#7030a0'};await load(b);
  // Pointer capture must dismiss the popup before cell rendering removes the event target.
  await popup();await cell('D2').click();await settle();assert.equal(await page.locator('.menu').count(),0);
- await popup();await page.keyboard.press('ArrowRight');await settle();assert.equal(await page.locator('.menu').count(),0);
+ for(const key of ['ArrowRight','ArrowLeft']){
+  await popup();const before=await page.inputValue('#name-box');await page.keyboard.press(key);await settle();
+  assert.equal(await page.locator('.menu').count(),0);assert.equal(await page.inputValue('#name-box'),before);
+ }
  await popup();await page.keyboard.press('Escape');assert.equal(await page.locator('.menu').count(),0);
  await popup();await page.locator('#grid').evaluate(el=>el.scrollTop=200);await settle();assert.equal(await page.locator('.menu').count(),0);await select('A1:B2');
  await format();assert.equal(await page.getByRole('dialog').getByText('A1:B2',{exact:true}).count(),1);
  await page.locator('#format-line').selectOption('medium');await page.locator('#format-border-color').fill('#ff0000');await preset('outline');
  await page.screenshot({path:'test-results/cell-format-dialog.png'});await apply();
- let s=await cells();assert.deepEqual(s.A1.style.borders,{top:{style:'medium',color:'#ff0000'},right:null,bottom:null,left:{style:'medium',color:'#ff0000'}});assert.deepEqual(s.B2.style.borders,{top:null,right:{style:'medium',color:'#ff0000'},bottom:{style:'medium',color:'#ff0000'},left:null});assert.equal(s.B2.style.italic,true);assert.equal(s.C1.style,undefined);assert.ok(await page.locator('.cell-border').evaluateAll(els=>els.some(el=>getComputedStyle(el).borderTopWidth==='2px'&&getComputedStyle(el).borderTopColor==='rgb(255, 0, 0)')));
+ let s=await cells();assert.deepEqual(s.A1.style.borders,{top:{style:'medium',color:'#ff0000'},right:null,bottom:null,left:{style:'medium',color:'#ff0000'}});assert.deepEqual(s.B2.style.borders,{top:null,right:{style:'medium',color:'#ff0000'},bottom:{style:'medium',color:'#ff0000'},left:null});assert.equal(s.B2.style.italic,true);assert.equal(s.C1.style,undefined);assert.ok(await page.locator('.cell-border').evaluateAll(els=>{
+  // Chromium snaps border widths to device pixels on a scaled Windows display.
+  const sample=document.createElement('div');sample.style.borderTop='2px solid red';document.body.append(sample);
+  const width=getComputedStyle(sample).borderTopWidth;sample.remove();
+  return els.some(el=>el.style.borderTopWidth==='2px'&&getComputedStyle(el).borderTopWidth===width&&getComputedStyle(el).borderTopColor==='rgb(255, 0, 0)');
+ }));
  await page.locator('#undo').click();await settle();s=await cells();assert.equal(s.A1.style,undefined);assert.deepEqual(s.B2.style,{italic:true,color:'#7030a0'});await page.locator('#redo').click();await settle();
  const before=JSON.stringify(await cells());await format();await preset('none');await page.getByRole('button',{name:'취소',exact:true}).click();assert.equal(JSON.stringify(await cells()),before);
  // Add inner edges without removing the existing outline; change font/alignment in the same undo step.
@@ -41,9 +49,9 @@ try{
  await page.getByRole('tab',{name:'맞춤',exact:true}).click();await page.locator('#format-vertical').selectOption('bottom');await apply();s=await cells();assert.deepEqual(s.A1.style.borders.top,{style:'medium',color:'#ff0000'});assert.deepEqual(s.A1.style.borders.bottom,{style:'dashed',color:'#0070c0'});for(const k of ['A1','A2','B1','B2']){assert.equal(s[k].style.fontSize,16);assert.equal(s[k].style.bold,true);assert.equal(s[k].style.verticalAlign,'bottom');}assert.equal(s.B2.style.italic,true);assert.equal(s.B2.style.color,'#7030a0');
  await page.locator('#undo').click();await settle();assert.equal(JSON.stringify(await cells()),before);await page.locator('#redo').click();await settle();
  // A narrow window scrolls the ribbon to reveal Format. Its queued scroll must not close the new menu.
- await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1024,768));await settle();
+ await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(800,650));await page.setViewportSize({width:600,height:650});await settle();
  // Home routes preserve the selection; individual edges can be removed and all edges cleared.
- await page.locator('[data-action=cell-format-menu]').click();await settle();assert.equal(await page.locator('.menu').count(),1);await page.locator('#ribbon').evaluate(el=>el.scrollLeft=0);await settle();assert.equal(await page.locator('.menu').count(),0);await page.locator('[data-action=cell-format-menu]').click();await settle();await page.locator('.menu [data-action=cell-format]').click();await page.locator('[data-border-side=bottom]').click();await apply();assert.equal((await cells()).B2.style.borders.bottom,null);
+ await page.locator('[data-action=cell-format-menu]').click();await settle();assert.equal(await page.locator('.menu').count(),1);await page.locator('#ribbon').evaluate(el=>el.scrollLeft=el.scrollLeft>0?0:el.scrollWidth);await settle();assert.equal(await page.locator('.menu').count(),0);await page.locator('[data-action=cell-format-menu]').click();await settle();await page.locator('.menu [data-action=cell-format]').click();await page.locator('[data-border-side=bottom]').click();await apply();assert.equal((await cells()).B2.style.borders.bottom,null);
  await page.locator('[data-action=borders]').click();await preset('none');await apply();for(const k of ['A1','A2','B1','B2'])assert.ok(Object.values((await cells())[k].style.borders).every(v=>v===null));
  await page.screenshot({path:'test-results/cell-format-applied.png'});
  // Esc closes without applying; cell-format honors merged cell extents and hidden rows.

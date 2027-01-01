@@ -82,7 +82,7 @@ async function save(file, format = 'xlsx') {
   if (format === 'xlsx') await menu('save');
   else {
     await page.getByRole('button', { name: '파일', exact: true }).click();
-    await page.getByRole('button', { name: format === 'csv' ? 'CSV 저장' : '앱 문서 저장 (.sheet.json)', exact: true }).click();
+    await page.locator('.file-screen [data-action="save-' + format + '"]').click();
   }
   await page.locator('.toast').filter({ hasText: '파일을 저장했습니다.' }).waitFor();
   assert.ok((await fs.stat(file)).size > 0);

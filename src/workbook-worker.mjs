@@ -16,6 +16,7 @@ import {currentRegion,inferSortPlan} from './data-region.mjs';
 import {createWorkbook, parseWorkbook, serializeWorkbook, validateWorkbook, validateWorkbookMetadata, validateCell, createEvaluator, parseAddress,formulaReference,setExternalEvaluator} from './engine.mjs';
 import {buildSheetPrintDocument} from './sheet-print.mjs';
 import {structuralWorkbookPlan} from './workbook-structure.mjs';
+import {compactDuplicateRows,duplicateArea,duplicateRows} from './remove-duplicates.mjs';
 import {createConditionalEvaluator} from './conditional.mjs';
 import {cellDescription,describeWorkbook as describe} from './workbook-description.mjs';
 import {readSpreadsheet, writeSpreadsheet} from './io.mjs';
@@ -154,6 +155,20 @@ async function handle(type, data) {
   const sheet = book.sheets.find(sheet => sheet.id === data.sheetId);
   if (!sheet) throw Error('시트를 찾을 수 없습니다.');
   evaluator(sheet.id).spills();
+  if(type==='duplicate-preview'||type==='remove-duplicates'){
+    const range=duplicateArea(sheet,data.selection);
+    const rows=headers=>duplicateRows(sheet,range,headers,evaluator(sheet.id));
+    if(type==='duplicate-preview')return {range,withHeader:rows(true).length,withoutHeader:rows(false).length};
+    const remove=rows(data.headers);
+    if(!remove.length||remove.length!==data.count)throw Error('데이터가 변경되었습니다. 선택 범위를 다시 확인하세요.');
+    const target=structuredClone(sheet);
+    const next={...book,xlsxStyles:[...(book.xlsxStyles||[])],sheets:book.sheets.map(s=>s===sheet?target:s)};
+    compactDuplicateRows(next,target,range,data.headers,remove);
+    if(book.nativeSource)assertNativeCellTransfers(book,sheet,Object.entries(target.cells).map(([key,cell])=>({key,cell})),{styles:next.xlsxStyles});
+    validateWorkbook(next);
+    const token=crypto.randomUUID();prepared={token,book:next};
+    return {cells:target.cells,xlsxStyles:next.xlsxStyles,description:cellDescription(target.cells),token,removed:remove.length};
+  }
   if(type==='structure'){
     const next=structuralWorkbookPlan(book,sheet.id,data.options),token=crypto.randomUUID();prepared={token,book:next};return {book:next,description:describe(next),token};
   }

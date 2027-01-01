@@ -15,7 +15,7 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze({
   pasteClipboard: () => ipcRenderer.invoke('sheet:paste-clipboard'),
   windowSlot: () => ipcRenderer.invoke('sheet:window-slot'),
   newWindow: () => ipcRenderer.invoke('sheet:new-window'),
-  openFile: (documentId, occupied = false) => ipcRenderer.invoke('sheet:open-file', documentId, !!occupied),
+  openFile: (documentId, occupied = false, kind = 'all') => ipcRenderer.invoke('sheet:open-file', documentId, !!occupied, kind),
   takeRequestedFile: () => ipcRenderer.invoke('sheet:take-requested-file'),
   onOpenRequested: listener => {
     if (typeof listener !== 'function') throw new TypeError('A file-open listener is required.');
@@ -29,7 +29,10 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze({
   editText: action => ipcRenderer.invoke('sheet:edit-text', action),
   onBeforeClose: listener => {
     const handler = async (_event, id) => {
-      try { await listener(); ipcRenderer.send('sheet:close-ready', {id}); }
+      try {
+        const blocked = await listener() === false;
+        ipcRenderer.send('sheet:close-ready', {id,blocked});
+      }
       catch (error) { ipcRenderer.send('sheet:close-ready', {id, error: error.message}); }
     };
     ipcRenderer.on('sheet:before-close', handler);

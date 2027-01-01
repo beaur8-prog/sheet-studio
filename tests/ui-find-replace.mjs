@@ -11,7 +11,7 @@ const app=await _electron.launch(desktopLaunch(root,{...process.env,SHEET_STUDIO
 const page=await app.firstWindow(),errors=[];page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(20000);
 const settle=async()=>{await page.locator('.workbook-busy').waitFor({state:'detached'});await page.evaluate(()=>sheetStudio.whenIdle());};
 const go=async ref=>{await page.locator('#name-box').fill(ref);await page.locator('#name-box').press('Enter');await settle();};
-const open=async()=>{await page.locator('.search-command').click();await page.getByRole('dialog',{name:'찾기 및 바꾸기',exact:true}).waitFor();};
+const open=async()=>{await page.keyboard.press('ControlOrMeta+f');await page.getByRole('dialog',{name:'찾기 및 바꾸기',exact:true}).waitFor();};
 const scan=async()=>{await page.getByRole('dialog').getByRole('button',{name:'모두 찾기 / 미리 보기',exact:true}).click();await settle();};
 const close=async()=>page.getByRole('dialog').getByRole('button',{name:'닫기',exact:true}).click();
 const book=()=>page.evaluate(()=>sheetStudio.getWorkbook());
@@ -39,7 +39,7 @@ try{
   const protectedBook=createWorkbook();protectedBook.sheets[0].cells.A1={raw:'keep',style:{}};protectedBook.sheets.push({id:'protected',name:'보호',cells:{A1:{raw:'keep',style:{}}},charts:[],merges:[],rowHeights:{},columnWidths:{},xlsxFeatures:{sheetProtection:'<sheetProtection sheet="1"/>'}});await load(protectedBook,'find-protected');
   await open();await page.locator('#find-scope').selectOption('workbook');await page.locator('#find-look-in').selectOption('formulas');await page.locator('#find-text').fill('keep');await page.locator('#replace-text').fill('bad');await scan();
   await page.getByRole('dialog').getByRole('button',{name:'모두 바꾸기',exact:true}).click();await settle();assert.match(await page.locator('#find-status').innerText(),/변경하지 않았습니다.*보호/);assert.equal((await book()).sheets[0].cells.A1.raw,'keep');assert.equal((await book()).sheets[1].cells.A1.raw,'keep');await close();
-  const file=path.join(dataDir,'find-saved.xlsx');await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},file);await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('.toast')?.textContent==='파일을 저장했습니다.');const output=await readSpreadsheet(await fs.readFile(file),'saved.xlsx');assert.equal(output.sheets[0].cells.A1.raw,'keep');
+  const file=path.join(dataDir,'find-saved.xlsx');await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},file);await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('.toast')?.textContent.includes('파일을 저장했습니다.'));const output=await readSpreadsheet(await fs.readFile(file),'saved.xlsx');assert.equal(output.sheets[0].cells.A1.raw,'keep');
   assert.deepEqual(errors,[]);console.log('PASS: case-insensitive preview/replacement; workbook navigation; one undo/redo; same-dialog reuse; selection/full-cell/value search; protected atomic failure; XLSX saved.');
 }catch(error){await page.screenshot({path:path.join(root,'test-results/find-replace-failure.png')});throw error;}
 finally{await app.close();await fs.rm(dataDir,{recursive:true,force:true});}

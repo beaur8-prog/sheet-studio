@@ -15,7 +15,7 @@ const imeKey=(selector,key,flag=true)=>page.locator(selector).evaluate((node,{ke
 try{
   await fs.mkdir(path.join(root,'test-results'),{recursive:true});await page.locator('.cell').first().waitFor();const book=createWorkbook();book.name='dialog-focus';book.sheets[0].cells.A1={raw:'한글',style:{}};
   await page.locator('#file-input').setInputFiles({name:book.name+'.sheet.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(book))});await page.waitForFunction(()=>sheetStudio.getWorkbook().name==='dialog-focus');await settle();
-  await go('B2');await page.locator('.search-command').click();await page.locator('#find-text').fill('한');const before=await page.locator('#find-status').innerText();
+  await go('B2');await page.keyboard.press('ControlOrMeta+f');await page.locator('#find-text').fill('한');const before=await page.locator('#find-status').innerText();
   await compose('#find-text','compositionstart');await imeKey('#find-text','Enter',false);await imeKey('#find-text','Escape',true);assert.equal(await page.getByRole('dialog').count(),1);assert.equal(await page.locator('#find-status').innerText(),before);
   await compose('#find-text','compositionend');await page.locator('#find-text').press('Enter');await settle();assert.match(await page.locator('#find-status').innerText(),/1개 발견/);await page.keyboard.press('Escape');await page.getByRole('dialog').waitFor({state:'detached'});
   assert.ok(['editor','grid'].includes(await page.evaluate(()=>document.activeElement.id)));await page.keyboard.insertText('안전');await page.keyboard.press('Enter');await settle();assert.equal(await page.evaluate(()=>sheetStudio.getCell('A1').raw),'안전');

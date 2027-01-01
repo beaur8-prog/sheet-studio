@@ -8,6 +8,7 @@ export function createWorkbookTasks({onSave, onCalculated, onError,onFatal,isCom
   let baseline = new Map(), values = new Map(), styles = new Map(), calculationErrors=new Map(),provenance=new Map(),pendingRefs = new Map(), calculateScheduled = false,calculating=0;
   const pending = new Map();let activeImport=null;
   let currentBook=null,needsArrays=true,presentationEnabled=false;
+  let unsavedSince;
   const presentation=new Map(),presentationLimit=20000;
   function rememberPresentation(result){
     if(!presentationEnabled)return;
@@ -28,7 +29,8 @@ export function createWorkbookTasks({onSave, onCalculated, onError,onFatal,isCom
     if (data.error) item.reject(Error(data.error)); else item.resolve(data.value);
   };
   worker.onerror = () => {
-    failed = Error('문서 작업 스레드를 사용할 수 없습니다. 앱을 다시 실행해 주세요.');
+    failed = Error('문서 계산을 중단했습니다. 파일 메뉴에서 Sheet Studio 문서로 저장한 뒤 다시 열어 주세요.');
+    clearTimeout(flushTimer);onSave('failed');
     for (const item of pending.values()) item.reject(failed);
     pending.clear();activeImport?.abort(failed);onFatal?.(failed);onError(failed);
   };
@@ -40,6 +42,7 @@ export function createWorkbookTasks({onSave, onCalculated, onError,onFatal,isCom
   const adopt = book => { currentBook=book;baseline = new Map(book.sheets.map(sheet => [sheet.id, sheet.cells])); };
   async function flush() {
     clearTimeout(flushTimer);
+    unsavedSince=undefined;
     await synced;
     const result = await call('flush');
     saveRevision = result.revision;
@@ -60,8 +63,14 @@ export function createWorkbookTasks({onSave, onCalculated, onError,onFatal,isCom
     synced = call('sync', {metadata, sheets, revision, token, documentId, persist});
     synced.catch(error => { baseline=new Map();onSave('failed'); onError(error); });
     clearTimeout(flushTimer);
-    if(persist)flushTimer = setTimeout(() => flush().catch(error => { onSave('failed'); onError(error); }), 100);
-    else saveRevision=revision;
+    if(persist){
+      // Keep the short debounce for normal typing, but do not starve recovery
+      // when a stream of edits never leaves a 100 ms idle interval.
+      const now=performance.now();
+      unsavedSince??=now;
+      const delay=Math.max(0,Math.min(100,500-(now-unsavedSince)));
+      flushTimer=setTimeout(()=>flush().catch(error=>{onSave('failed');onError(error);}),delay);
+    }else{unsavedSince=undefined;saveRevision=revision;}
     return synced;
   }
   function scheduleCalculation(){
@@ -124,6 +133,7 @@ export function createWorkbookTasks({onSave, onCalculated, onError,onFatal,isCom
   }
   return {
     get revision() { return revision; },
+    get failed() { return !!failed; },
     get calculated() { return !calculateScheduled&&!pendingRefs.size&&!calculating; },
     get saving() { return saveRevision !== revision; },
     async load(legacy, options = {}) { const result = await call('load', {legacy, ...options}); presentation.clear();needsArrays=true;adopt(result.book); return result; },

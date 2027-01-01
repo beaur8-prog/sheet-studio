@@ -1,0 +1,117 @@
+/* Additional desktop tabs share the Home ribbon's 69 px content area. */
+.desktop-sheet .ribbon:not([data-section="홈"]) .group {padding:0 10px}
+.desktop-sheet .ribbon:not([data-section="홈"]) .group:first-child {padding-left:1px}
+.desktop-sheet .ribbon:not([data-section="홈"]) .group-content {gap:3px}
+.desktop-sheet .ribbon:not([data-section="홈"]) .large-btn {min-width:49px;padding-inline:5px}
+.desktop-sheet .ribbon:not([data-section="홈"]) .large-btn span {max-width:68px}
+.desktop-sheet .ribbon:not([data-section="홈"]) .large-btn svg {height:30px;width:30px}
+.desktop-sheet .ribbon:not([data-section="홈"]) .small-btn svg {height:17px;width:17px}
+.desktop-sheet .ribbon:not([data-section="홈"]) .large-btn[data-action$="-menu"] span:after {margin-left:3px}
+.desktop-sheet .ribbon:not([data-section="홈"]) .group-content>.stack {justify-content:center;gap:1px}
+.desktop-sheet .ribbon[data-section="수식"] .large-btn span {max-width:51px}
+.desktop-sheet .ribbon[data-section="수식"] .large-btn {min-width:44px}
+.desktop-sheet .ribbon[data-section="수식"] .paste-split .large-btn span {white-space:nowrap;max-width:none}
+.desktop-sheet .ribbon[data-section="수식"] .large-btn[data-action^="category:"] span:after {
+ content:'';display:inline-block;margin:0 0 2px 4px;border-top:4px solid;border-inline:3px solid transparent;
+}
+.desktop-sheet .ribbon[data-section="수식"] .large-btn[data-action="other-menu"] span {max-width:57px}
+.desktop-sheet .tool-tray {display:grid;grid-template-columns:repeat(5,33px);gap:1px 3px;padding:0 4px}
+.desktop-sheet .group-content .tool-tray .icon-btn {width:33px;height:31px}
+.desktop-sheet .group-content .tool-tray svg {width:23px;height:23px}
+.desktop-sheet .scale-fields {display:grid;gap:1px;align-content:center}
+.desktop-sheet .scale-fields label {display:flex;align-items:center;gap:9px}
+.desktop-sheet .group-content .scale-fields select {height:21px;width:83px}
+.desktop-sheet .ribbon .sheet-option {display:flex;flex-direction:column;height:65px;gap:1px;padding-inline:4px}
+.desktop-sheet .ribbon .sheet-option b {font-weight:400;line-height:19px;padding-left:4px}
+.desktop-sheet .ribbon .sheet-option+.sheet-option {border-left:1px solid var(--line)}
+.desktop-sheet .ribbon .tab-check {align-items:center;gap:6px}
+.desktop-sheet .ribbon .tab-check:before {
+ content:'';display:grid;place-items:center;width:11px;height:11px;background:var(--input);border:1px solid #858585;line-height:11px
+}
+.desktop-sheet .ribbon button.tab-check.active {background:transparent;color:inherit;border-color:transparent}
+.desktop-sheet .ribbon .group:has([data-action=picture]) {min-width:95px;align-items:center}
+.desktop-sheet .ribbon .group:has([data-action=picture]) .group-label {white-space:nowrap}
+.desktop-sheet .ribbon .tab-check.active:before {content:'✓';background:#217346;border-color:#217346;color:white;font-weight:700}
+.desktop-sheet .ribbon .tab-check:hover {background:var(--hover)}
+.desktop-sheet .ribbon[data-section="데이터"] .stack .icon-btn {height:30px;width:30px}
+.desktop-sheet .ribbon[data-section="데이터"] .stack .icon-btn svg {width:22px;height:22px}
+.desktop-sheet .ribbon[data-section="데이터"] [data-action="pivot-refresh-all"] span {max-width:57px}
+.desktop-sheet .formula-bar[hidden],.desktop-sheet #headings[hidden] {display:none}
+.desktop-sheet .note-text,.desktop-sheet .formula-source {white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto}
+.desktop-sheet .ribbon-choices {max-height:52vh;overflow:auto}
+.desktop-sheet .ribbon-choices button {display:flex;align-items:center;gap:16px;text-align:left;border:0;border-bottom:1px solid #ddd;width:100%;padding:10px}
+.desktop-sheet .ribbon-choices button:hover {background:#edf6ef}
+.desktop-sheet .ribbon-choices strong {color:#217346;min-width:44px;max-width:48%;overflow-wrap:anywhere}
+.desktop-sheet .ribbon-choices span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.desktop-sheet .symbol-table {display:grid;grid-template-columns:repeat(9,1fr);gap:2px}
+.desktop-sheet .symbol-table button {font-size:18px;padding:6px}
+.desktop-sheet .split-preview {display:flex;overflow:auto}
+.desktop-sheet .split-preview span {min-width:50px;border:1px solid #aaa;padding:5px;overflow-wrap:anywhere}
+@media(max-width:1280px) {
+ .desktop-sheet .ribbon:not([data-section="홈"]) .group {padding-inline:5px}
+ .desktop-sheet .ribbon:not([data-section="홈"]) .large-btn {padding-inline:3px;min-width:43px}
+ .desktop-sheet .ribbon:not([data-section="홈"]) .group-content {gap:1px}
+}
+@media(max-width:1120px) {
+ .desktop-sheet .ribbon:not([data-section="홈"]) .large-btn {padding-inline:2px;min-width:39px}
+ .desktop-sheet .ribbon:not([data-section="홈"]) .group {padding-inline:4px}
+ .desktop-sheet .ribbon[data-section="수식"] .stack .small-btn span,
+ .desktop-sheet .ribbon[data-section="페이지 레이아웃"] .stack .small-btn span {display:none}
+ .desktop-sheet .ribbon[data-section="수식"] .stack {min-width:54px;align-items:center}
+ .desktop-sheet .ribbon[data-section="수식"] .stack .small-btn {justify-content:center;width:42px}
+}
+@media(max-width:960px) {
+ .desktop-sheet .ribbon:not([data-section="홈"]) {height:105px}
+}
+
+/* At laptop sizes keep the main groups in sight. The same buttons are
+   stacked vertically so their labels, shortcuts and tab order stay intact. */
+@media (max-width:945px) {
+ .desktop-sheet .ribbon:is([data-section="홈"],[data-section="삽입"],[data-section="데이터"],[data-section="보기"]) .group {padding-inline:2px}
+ .desktop-sheet .ribbon[data-section="홈"] .font-select {width:81px}
+ .desktop-sheet .ribbon[data-section="홈"] .font-size {width:42px}
+ .desktop-sheet .ribbon[data-section="홈"] .format-select {width:104px}
+ .desktop-sheet .ribbon[data-section="홈"] .group-content .row>i {margin-inline:1px}
+ .desktop-sheet .ribbon[data-section="삽입"] .tool-tray {grid-template-columns:repeat(5,29px);padding-inline:2px;column-gap:1px}
+ .desktop-sheet .ribbon[data-section="삽입"] .tool-tray button {width:29px}
+ .desktop-sheet .ribbon[data-section="데이터"] [data-action="outline-menu"] span {max-width:54px}
+ .desktop-sheet .ribbon .compact-commands {flex-direction:column;align-items:stretch;justify-content:center;gap:1px}
+ .desktop-sheet .ribbon .compact-commands .large-btn {
+   height:22px;min-height:22px;min-width:0;display:flex;flex-direction:row;align-items:center;
+   padding:1px 3px;gap:4px;line-height:16px;text-align:left;
+ }
+ .desktop-sheet .ribbon .compact-commands .large-btn svg {width:17px;height:17px;flex:none}
+ .desktop-sheet .ribbon[data-section] .compact-commands button.large-btn span {max-width:none;white-space:nowrap}
+ .desktop-sheet .ribbon .compact-commands .large-btn span:after {display:inline-block;width:0;margin:0 0 2px 4px}
+}
+@media (max-width:798px) {
+ .desktop-sheet .ribbon[data-section] .group {padding-inline:2px}
+ .desktop-sheet .ribbon:is([data-section="홈"],[data-section="삽입"]) .compact-commands .large-btn {align-items:center;justify-content:center;min-width:29px}
+ .desktop-sheet .ribbon:is([data-section="홈"],[data-section="삽입"]) .compact-commands .large-btn span,
+ .desktop-sheet .ribbon[data-section="데이터"] .small-btn span {display:none}
+ .desktop-sheet .ribbon[data-section="홈"] .group-content:has(>[data-action="find"]) .large-btn {min-width:28px;padding:2px}
+ .desktop-sheet .ribbon[data-section="홈"] .group-content:has(>[data-action="find"]) .large-btn svg {width:24px;height:24px}
+ .desktop-sheet .ribbon[data-section="홈"] .group-content:has(>[data-action="find"]) .large-btn span {display:none}
+ .desktop-sheet .ribbon[data-section="삽입"] [data-action="print-headers"] span {word-break:normal;max-width:44px}
+ .desktop-sheet .ribbon[data-section="삽입"] .tool-tray {grid-template-columns:repeat(5,25px)}
+ .desktop-sheet .ribbon[data-section="삽입"] .tool-tray button {width:25px}
+ .desktop-sheet .ribbon[data-section="삽입"] .tool-tray svg {width:20px;height:20px}
+ .desktop-sheet .ribbon[data-section="페이지 레이아웃"] .group-content:has([data-action="print-margins"]),
+ .desktop-sheet .ribbon[data-section="수식"] .group-content:has([data-action="recent-menu"]) {
+    display:grid;grid-template-rows:repeat(3,22px);grid-auto-flow:column dense;align-content:center;gap:1px;
+ }
+ .desktop-sheet .ribbon[data-section="페이지 레이아웃"] .scale-fields select {width:68px}
+ .desktop-sheet .ribbon[data-section="수식"] .paste-split {grid-row:1/span 3}
+ .desktop-sheet .ribbon[data-section="페이지 레이아웃"] .group-content:has([data-action="print-margins"]) .large-btn,
+ .desktop-sheet .ribbon[data-section="수식"] .group-content:has([data-action="recent-menu"])>.large-btn {
+    height:22px;min-height:22px;display:flex;flex-direction:row;align-items:center;padding:1px 3px;gap:4px;
+ }
+ .desktop-sheet .ribbon[data-section="페이지 레이아웃"] .group-content:has([data-action="print-margins"]) .large-btn svg,
+ .desktop-sheet .ribbon[data-section="수식"] .group-content:has([data-action="recent-menu"])>.large-btn svg {height:17px;width:17px}
+ .desktop-sheet .ribbon[data-section="수식"] .group-content:has([data-action="recent-menu"])>.large-btn br {display:none}
+ .desktop-sheet .ribbon[data-section="페이지 레이아웃"] .group-content:has([data-action="print-margins"]) .large-btn span,
+ .desktop-sheet .ribbon[data-section="수식"] .group-content:has([data-action="recent-menu"])>.large-btn span {max-width:none;white-space:nowrap}
+ .desktop-sheet .ribbon[data-section="보기"] .group-content:not(.compact-commands)>.large-btn {min-width:33px}
+ .desktop-sheet .ribbon[data-section="보기"] .group-content:not(.compact-commands)>.large-btn svg {width:26px;height:26px}
+ .desktop-sheet .ribbon[data-section="보기"] .group-content:not(.compact-commands)>.large-btn span {display:none}
+}

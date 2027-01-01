@@ -25,7 +25,7 @@ export function formulaAssistance(formula,caret=formula.length) {
   return {suggestions,active,start:match.index,end:caret};
 }
 
-export function showFunctionLibrary({onInsert,onClose}) {
+export function showFunctionLibrary({onInsert,onClose,category=''}) {
   const overlay=document.createElement('div');overlay.className='backdrop function-backdrop';
   overlay.innerHTML=`<section class="modal function-library" role="dialog" aria-modal="true" aria-label="함수 라이브러리">
     <div class="function-heading"><div><h2>함수 라이브러리</h2><p>${FUNCTION_CATALOG.length}개 함수 · 이름이나 설명으로 검색하세요.</p></div><span class="function-badge">ƒx</span></div>
@@ -57,7 +57,7 @@ export function showFunctionLibrary({onInsert,onClose}) {
       if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
     }
   });
-  document.body.append(overlay);render();query('#function-search').focus();return overlay;
+  document.body.append(overlay);query('#function-category').value=category;filter();query('#function-search').focus();return overlay;
 }
 
 export function createFormulaAssistant({onChange}) {

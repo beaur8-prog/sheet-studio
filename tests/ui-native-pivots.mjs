@@ -15,7 +15,7 @@ const page=await app.firstWindow(),errors=[];page.on('pageerror',error=>errors.p
 const settle=async()=>{await page.locator('.workbook-busy').waitFor({state:'detached'});await page.evaluate(()=>sheetStudio.whenIdle());};
 const go=async ref=>{await page.locator('#name-box').fill(ref);await page.locator('#name-box').press('Enter');await settle();};
 const value=ref=>page.evaluate(ref=>sheetStudio.evaluateAsync(ref),ref);
-async function save(){const file=path.join(dataDir,'native-saved.xlsx');await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},file);await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('.toast')?.textContent==='파일을 저장했습니다.');return file;}
+async function save(){const file=path.join(dataDir,'native-saved.xlsx');await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},file);await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('.toast')?.textContent.includes('파일을 저장했습니다.'));return file;}
 try{
   await fs.mkdir(path.join(root,'test-results'),{recursive:true});await page.locator('.cell').first().waitFor();
   const book=fixture(),target={id:'pivot',name:'피벗',charts:[]};applyPivot(book,target,spec());book.sheets.push(target);book.activeSheetId=target.id;
@@ -28,7 +28,7 @@ try{
   await go('F10');await page.keyboard.press('F2');await page.locator('#editor').fill('피벗 옆 메모');await page.locator('#editor').press('Enter');await settle();assert.equal(await value('F10'),'피벗 옆 메모');
   await go('D4');await page.keyboard.press('Delete');await settle();assert.equal(await value('D4'),40);
   await page.keyboard.press('F2');assert.equal(await page.locator('#editor').evaluate(el=>el.classList.contains('entry-ready')),true);await page.keyboard.press('Escape');
-  await page.locator('[data-tab="홈"]').click();await page.locator('[data-action="insert-row"]').click();await settle();assert.match(await page.locator('.toast').innerText(),/원본 피벗/);
+  await page.locator('[data-tab="홈"]').click();await page.locator('[data-action="insert-menu"]').click();await page.locator('.menu [data-action="insert-row"]').click();await settle();assert.match(await page.locator('.toast').innerText(),/원본 피벗/);
   const file=await save(),saved=await fs.readFile(file),loaded=await readSpreadsheet(saved,'checked.xlsx'),savedZip=await JSZip.loadAsync(saved),entries=await nativePivotIndex(savedZip,loaded);
   assert.equal(entries.length,1);assert.match(await savedZip.file(entries[0].path).async('string'),/subtotal="average"/);assert.equal(loaded.sheets[1].cells.D4.raw,'40');
   assert.equal(loaded.sheets[1].cells.F10.raw,'피벗 옆 메모');

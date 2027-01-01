@@ -6,7 +6,7 @@ export async function assertBlankStart(page) {
 }
 export async function recoverPrevious(page) {
   await page.locator('[data-tab="파일"]').click();
-  await page.locator('.menu [data-action="recover"]').click();
+  await page.locator(':is(.file-screen,.menu) [data-action="recover"]').click();
   await page.getByRole('button',{name:'복구',exact:true}).click();
   await page.locator('.workbook-busy').waitFor({state:'detached'});
   await page.evaluate(()=>sheetStudio.whenIdle());

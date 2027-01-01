@@ -35,7 +35,7 @@ const expectPoints=async n=>{await page.waitForFunction(n=>document.querySelecto
 async function roundtrip(){
   const filename=path.join(dataDir,'roundtrip-'+sequence+'.xlsx');
   await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},filename);
-  await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('.toast')?.textContent==='파일을 저장했습니다.');
+  await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('.toast')?.textContent.includes('파일을 저장했습니다.'));
   const bytes=await fs.readFile(filename);await page.locator('#file-input').setInputFiles(filename);await settle();
   return JSZip.loadAsync(bytes);
 }

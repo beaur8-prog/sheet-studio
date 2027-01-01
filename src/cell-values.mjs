@@ -13,16 +13,23 @@ export function groupedNumber(raw){
   if(!/^[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?%?$/.test(text))return raw;
   return text.replaceAll(',','');
 }
+// General entry must not irreversibly round an account number or other
+// identifier. Keep explicitly numeric destinations and existing values numeric.
+export const longIntegerText=value=>/^[+-]?\d{16,}$/.test(value.trim());
 export function entryRaw(value,style){
   const raw=String(value??'');
-  if(!textEntryStyle(style))return groupedNumber(raw);
+  if(!textEntryStyle(style)){
+    const normalized=groupedNumber(raw);
+    const general=(!style?.format||style.format==='general')&&(!style?.numberFormat||/^General$/i.test(style.numberFormat));
+    return general&&longIntegerText(normalized)?"'"+normalized:normalized;
+  }
   if(!raw||raw.startsWith("'"))return raw;
   return /^[=]/.test(raw)||!Number.isNaN(Number(raw))||/^(TRUE|FALSE)$/i.test(raw)||isErrorText(raw)||/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?%$/i.test(raw.trim())?"'"+raw:raw;
 }
 export function entryNumberStyle(raw,style={}){
   if(typeof raw!=='string'||style.format&&style.format!=='general'||style.numberFormat&&!/^General$/i.test(style.numberFormat))return null;
   if(!raw.trim().endsWith('%')){
-    if(groupedNumber(raw)===raw)return null;
+    if(groupedNumber(raw)===raw||longIntegerText(groupedNumber(raw)))return null;
     const digits=raw.trim().split('.')[1]?.length||0;
     return {format:'number',numberFormat:undefined,decimals:Math.min(12,digits)};
   }

@@ -10,10 +10,16 @@ import {createWorkbook} from '../src/engine.mjs';
 const root=path.resolve(import.meta.dirname,'..');
 const profile=path.join(root,'.package','dashboard-journey-'+Date.now());
 const env={...process.env,SHEET_STUDIO_DATA:profile};delete env.ELECTRON_RUN_AS_NODE;
-const app=await _electron.launch(desktopLaunch(root,env));
-const page=await app.firstWindow(),errors=[],checks=[];
-page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(20000);
-await page.setViewportSize({width:1440,height:1000});
+let app,page;
+const errors=[],checks=[];
+async function launch(){
+ app=await _electron.launch(desktopLaunch(root,env));
+ page=await app.firstWindow();
+ page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(20000);
+ await page.setViewportSize({width:1440,height:1000});
+ await page.locator('.cell').first().waitFor();
+}
+await launch();
 const settle=async()=>{await page.locator('.workbook-busy').waitFor({state:'detached'});await page.evaluate(()=>sheetStudio.whenIdle());};
 const go=async ref=>{await page.locator('#name-box').fill(ref);await page.locator('#name-box').press('Enter');await settle();};
 const value=ref=>page.evaluate(ref=>sheetStudio.evaluateAsync(ref),ref);
@@ -30,6 +36,10 @@ async function save(file){
  assert.ok((await fs.stat(file)).size>0);
 }
 async function open(file){
+ // Reopening an owned file focuses its window. Restart to read the saved
+ // bytes through the native picker and rule out an in-memory round trip.
+ await app.close();await launch();
+ assert.equal((await book()).sheets.length,1);
  await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},file);
  await page.evaluate(()=>document.querySelector('.toast')?.remove());
  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.send('sheet:menu-action','open'));

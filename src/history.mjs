@@ -12,6 +12,9 @@ const index = key => typeof key === 'string' && /^(?:0|[1-9]\d*)$/.test(key) && 
 export function createHistory(initial, {maxEntries = 60, maxBytes = MAX_HISTORY_BYTES, maxCells = MAX_DOCUMENT_CELLS, maxText = MAX_DOCUMENT_TEXT_CHARS, description, canMutate} = {}) {
   const holder = {value: description ? initial : plain(initial)}, undo = [], redo = [];
   let transaction = null, bytes = 0, replaying = false, dirty = new Map(), metadataChanged = false, metadataValidation = false;
+  // An opaque position survives undo/redo, even when older entries are evicted.
+  // A new branch at the same stack depth must have a different identity.
+  let position=Symbol('initial');
   const counts = new WeakMap(), textCounts = new WeakMap(), sizes = new WeakMap(), containers = new WeakMap();
   const textLength = cells => { if(!textCounts.has(cells)) { let n=0;for(const ref in cells)n+=cells[ref]?.raw?.length||0;textCounts.set(cells,n); } return textCounts.get(cells); };
   function remember(book, description) {
@@ -149,7 +152,8 @@ export function createHistory(initial, {maxEntries = 60, maxBytes = MAX_HISTORY_
     if (!ops.length) return {discarded: false};
     for (const entry of redo) bytes -= entry.bytes;
     redo.length = 0;
-    const entry = {ops, bytes: cost(ops)};
+    const entry = {ops, bytes: cost(ops), before:position, after:Symbol('edit')};
+    position=entry.after;
     if (!ops.some(op => op.target === holder && op.key === 'value') && sizes.has(holder.value)) sizes.set(holder.value, sizes.get(holder.value) + entry.bytes);
     for(const cells of new Set(ops.map(op=>op.context?.cells).filter(Boolean)))if(sizes.has(cells))sizes.set(cells,sizes.get(cells)+entry.bytes);
     if (entry.bytes > maxBytes) {
@@ -163,6 +167,7 @@ export function createHistory(initial, {maxEntries = 60, maxBytes = MAX_HISTORY_
   return {
     get book() { return wrap(holder.value); },
     get raw() { return holder.value; },
+    get position() { return position; },
     get canUndo() { return undo.length > 0; },
     get canRedo() { return redo.length > 0; },
     get pendingChanges() { return !!transaction?.ops.length; },
@@ -184,6 +189,7 @@ export function createHistory(initial, {maxEntries = 60, maxBytes = MAX_HISTORY_
       if (!from.length) return false;
       const entry = from.pop(); replaying = true;
       for (const op of reverse ? entry.ops : entry.ops.toReversed()) apply(op, !reverse);
+      position=reverse?entry.after:entry.before;
       replaying = false; to.push(entry); return true;
     },
   };

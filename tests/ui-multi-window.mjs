@@ -75,7 +75,7 @@ try{
   await app.close();app=null;
   const p=await launch();
   for(const [slot,city,amount] of [[1,'부산','223'],[2,'대전','300'],[0,'서울','111']]){
-    await p.locator('[data-tab="파일"]').click();await p.locator('.menu [data-action="recover"]').click();
+    await p.locator('[data-tab="파일"]').click();await p.locator(':is(.file-screen,.menu) [data-action="recover"]').click();
     await p.locator('#restore-window').selectOption(slot?'current:'+slot:'previous');
     await p.getByRole('button',{name:'복구',exact:true}).click();
     await shown(p,city);assert.equal(await value(p),amount);

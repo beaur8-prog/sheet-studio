@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, Menu, clipboard, shell, Notification, systemPreferences } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, clipboard, shell, screen, Notification, systemPreferences } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
@@ -8,6 +8,7 @@ const vba = require('./vba.cjs');
 const { applicationMenu } = require('./menu.cjs');
 const { updateMenu } = require('./update-menu.cjs');
 const { createFileLocations } = require('./file-locations.cjs');
+const { digest, writeWorkbook } = require('./workbook-save.cjs');
 const { prepareFileDialogLocation } = require('./file-dialog-location.cjs');
 const { createStudioUpdater } = require('./studio-updater.cjs');
 const { FileOpenRequests } = require('./file-open-requests.cjs');
@@ -122,10 +123,11 @@ async function readWorkbookFile(file) {
 }
 
 async function readForEditor(state, file) {
-  state.source = fileKey(file);
+  state.source = fileKey(file);state.sourceId=undefined;state.sourceDigest=undefined;
   try {
     const data = await readWorkbookFile(file);
     state.token = data.locationToken;
+    state.sourceDigest = digest(data.data);
     return data;
   } catch (error) { state.source = undefined; throw error; }
 }
@@ -140,11 +142,12 @@ ipcMain.handle('sheet:take-requested-file', (event, ...args) => {
   });
 });
 
-ipcMain.handle('sheet:open-file', (event, documentId, occupied) => withNativeOperation(event, async state => {
+ipcMain.handle('sheet:open-file', (event, documentId, occupied, kind) => withNativeOperation(event, async state => {
   const directory = await fileLocations.directory(documentId);
   prepareFileDialogLocation(systemPreferences, directory);
   const result = await dialog.showOpenDialog(state.win, {
-    title: '통합 문서 열기', defaultPath: directory, properties: ['openFile','multiSelections'], filters
+    title: kind==='text'?'텍스트/CSV 열기':'통합 문서 열기', defaultPath: directory, properties: ['openFile','multiSelections'],
+    filters: kind==='text'?[{name:'텍스트/CSV',extensions:['csv','tsv']}]:filters
   });
   if (result.canceled || state.win.isDestroyed()) return null;
   let first;
@@ -163,8 +166,9 @@ ipcMain.handle('sheet:confirm-file', async (event, payload) => {
   const state = trusted(event);
   if (!state.token || payload?.token !== state.token) throw Error('이 창의 파일 요청이 아닙니다.');
   state.token = undefined;
-  if (payload.failed) { state.source = undefined; return; }
-  await fileLocations.confirm(payload);
+  if (payload.failed) { state.source = undefined; state.sourceDigest = undefined; return; }
+  state.sourceId=payload.documentId;
+  await fileLocations.confirm({...payload,digest:state.sourceDigest});
 });
 
 ipcMain.handle('sheet:save-file', (event, payload) => withNativeOperation(event, async state => {
@@ -174,12 +178,12 @@ ipcMain.handle('sheet:save-file', (event, payload) => withNativeOperation(event,
   }
   if(payload.copyOnly!==undefined&&typeof payload.copyOnly!=='boolean'||payload.protectedName!==undefined&&(typeof payload.protectedName!=='string'||payload.protectedName.length>255))throw Error('사본 저장 정보가 올바르지 않습니다.');
   const basename = path.basename(payload.name).replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_') || '통합 문서.xlsx';
-  const extension = basename.toLowerCase().endsWith('.sheet.json') ? 'json' : path.extname(basename).slice(1);
+  const extension = basename.toLowerCase().endsWith('.sheet.json') ? 'json' : path.extname(basename).slice(1).toLowerCase();
   const directory = await fileLocations.directory(payload.documentId);
   prepareFileDialogLocation(systemPreferences, directory);
   const result = await dialog.showSaveDialog(state.win, {
     title: payload.copyOnly?'기능을 제외한 XLSX 사본 저장':'통합 문서 저장', defaultPath: path.join(directory, basename),
-    filters: [{ name: extension === 'xlsx' ? 'Excel 통합 문서' : extension.toUpperCase(), extensions: [extension || 'xlsx'] }],
+    filters: [{ name: extension === 'xlsx' ? 'Excel 통합 문서 (*.xlsx)' : extension === 'xlsm' ? 'Excel 매크로 사용 통합 문서 (*.xlsm)' : extension.toUpperCase(), extensions: [extension || 'xlsx'] }],
   });
   if (result.canceled || !result.filePath) return null;
   const owner = ownerOf(result.filePath);
@@ -187,18 +191,17 @@ ipcMain.handle('sheet:save-file', (event, payload) => withNativeOperation(event,
   state.writing = fileKey(result.filePath);
   try {
     if(payload.copyOnly)await fileLocations.assertCopyTarget(payload.documentId,result.filePath,payload.protectedName);
-    const tempPath = path.join(path.dirname(result.filePath), '.' + path.basename(result.filePath) + '.' + randomUUID() + '.tmp');
-    try {
-      await fs.writeFile(tempPath, Buffer.from(payload.data), { flag: 'wx' });
-      // XLSM exports keep their internet-origin marker when one is present.
-      if(extension==='xlsm')await vba.markExport(tempPath,Buffer.from(payload.data),payload.originToken);
-      await fs.rename(tempPath, result.filePath);
-    } catch (error) {
-      await fs.unlink(tempPath).catch(() => {});
-      throw error;
-    }
-    await fileLocations.remember(payload.documentId, result.filePath);
-    if (!payload.copyOnly && extension !== 'csv') state.source = state.writing;
+    const expected=state.sourceId===payload.documentId && state.source===state.writing && state.sourceDigest
+      ? state.sourceDigest
+      : await fileLocations.fingerprint(payload.documentId,result.filePath);
+    const bytes=Buffer.from(payload.data);
+    const written = await writeWorkbook({
+      file:result.filePath, data:bytes, extension, expected, maxBytes:MAX_FILE_BYTES,
+      beforeReplace:extension==='xlsm' ? file=>vba.markExport(file,bytes,payload.originToken) : undefined,
+    });
+    const ownDocument=!payload.copyOnly && (extension!=='csv' || state.source===state.writing);
+    if (ownDocument) {state.source=state.writing;state.sourceId=payload.documentId;state.sourceDigest=written;}
+    await fileLocations.remember(payload.documentId,result.filePath,ownDocument?written:undefined);
     return result.filePath;
   } finally { state.writing = undefined; }
 }));
@@ -216,6 +219,11 @@ ipcMain.on('sheet:close-ready', (event, result) => {
   const state = trusted(event), {closing, win} = state;
   if (!closing || result?.id !== closing.id) return;
   clearTimeout(closing.timer); const mode = closing.mode; state.closing = null;
+  if (result.blocked || state.pending) {
+    quitting = false;
+    void updates.cancelInstall();
+    return;
+  }
   if (result.error) {
     quitting = false;
     void updates.cancelInstall();
@@ -246,9 +254,14 @@ async function createWindow(file) {
   const used = new Set(Array.from(editors.values(), state => state.slot));
   let slot = 0;
   while (used.has(slot)) slot++;
+  // Work areas are measured in device-independent pixels. A scaled laptop
+  // can have fewer than 650 of them above the Windows taskbar.
+  const bounds=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workAreaSize;
   const win = new BrowserWindow({
-    width: 1540, height: 970, minWidth: 1000, minHeight: 650,
-    title: 'Sheet Studio', backgroundColor: '#202020', show: false, autoHideMenuBar: true,
+    width: Math.min(1540,bounds.width), height: Math.min(970,bounds.height),
+    minWidth: Math.min(800,bounds.width), minHeight: Math.min(480,bounds.height),
+    title: 'Sheet Studio', backgroundColor: '#f3f3f3', show: false, autoHideMenuBar: true,
+    ...(process.platform==='win32'?{titleBarStyle:'hidden',titleBarOverlay:{color:'#217346',symbolColor:'#ffffff',height:32}}:{}),
     icon: path.join(__dirname, 'app.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true,

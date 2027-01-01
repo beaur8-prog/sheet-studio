@@ -17,7 +17,7 @@ export function nameDefinition(book,sheet,{name,formula,sheetId},original){
   return {name,formula,...(sheetId?{sheetId}:{}),hidden:false};
 }
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function openNamesUI({getBook,getSheet,range,modal,checkpoint,changed,navigate,toast}){
+export function openNamesUI({getBook,getSheet,range,modal,checkpoint,changed,navigate,toast,create=false}){
   const mutate=operation=>{const book=getBook();if(book.nativeSource){toast('XLSM의 이름 정의 편집은 현재 지원하지 않습니다. Excel에서 편집하거나 XLSX 사본을 사용하세요.');return false;}checkpoint();operation(book);book.referenceCachesValid=false;changed();return true;};
   function show(){
     const book=getBook(),names=(book.chartNames||[]).filter(n=>!n.hidden&&!n.name.startsWith('_xlnm.'));
@@ -40,5 +40,5 @@ export function openNamesUI({getBook,getSheet,range,modal,checkpoint,changed,nav
       }catch(error){el.querySelector('#name-error').textContent=error.message;}
     }}]);
   }
-  show();
+  if(create)edit();else show();
 }

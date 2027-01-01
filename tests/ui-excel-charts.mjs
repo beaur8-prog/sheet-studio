@@ -33,7 +33,7 @@ try{
  }
  await insert('combo');
  const destination=path.join(env.SHEET_STUDIO_DATA,'ui-chart-save.xlsx');await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},destination);
- await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('.toast')?.textContent==='파일을 저장했습니다.');
+ await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('.toast')?.textContent.includes('파일을 저장했습니다.'));
  const saved=await readSpreadsheet(await fs.readFile(destination),'saved.xlsx');assert.equal(saved.sheets[0].charts[0].type,'combo');assert.equal(saved.sheets[0].charts[0].series.length,2);
  await page.locator('#file-input').setInputFiles(destination);await page.waitForFunction(()=>!!sheetStudio.getWorkbook().sheets[0].charts[0]?.source);
  await page.locator('[data-edit-chart]').click();assert.ok(await page.locator('#chart-secondary').isDisabled());await page.locator('#chart-title').fill('보존된 혼합 차트');await page.locator('#chart-legend').uncheck();await page.getByRole('dialog').getByRole('button',{name:'적용',exact:true}).click();

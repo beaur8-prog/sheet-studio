@@ -48,7 +48,7 @@ console.log('studio-clipboard: isolated desktop clipboard ready');
   const recovered=await page.evaluate(()=>sheetStudio.getWorkbook().sheets[0]);expected.forEach((h,r)=>assert.ok(Math.abs(recovered.rowHeights[r]-h)<1e-7));
   if(scenario.name==='unequal'){
    const filename=path.join(dataDir,'height-roundtrip.xlsx');await app.evaluate(({dialog},filename)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:filename});},filename);
-   await page.locator('#save').click();await page.getByText('파일을 저장했습니다.',{exact:true}).waitFor();assert.ok((await fs.stat(filename)).size>1000);
+   await page.locator('#save').click();await page.locator('.toast').filter({hasText:'파일을 저장했습니다.'}).waitFor();assert.ok((await fs.stat(filename)).size>1000);
    await page.locator('#file-input').setInputFiles(filename);await page.waitForFunction(()=>sheetStudio.getWorkbook().name==='height-roundtrip');await settle();
    const reopened=await page.evaluate(()=>sheetStudio.getWorkbook().sheets[0]);expected.forEach((h,r)=>assert.ok(Math.abs(reopened.rowHeights[r]-h)<1e-7));
   }

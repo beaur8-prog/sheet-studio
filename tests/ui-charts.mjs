@@ -67,7 +67,7 @@ try{
   const saved=await chart();await page.evaluate(()=>sheetStudio.flushRecovery());await page.reload();await page.locator('.chart-card').waitFor();assert.deepEqual(await chart(),saved);
   // Save through the UI and reopen the JSON document, including legacy charts without sizes.
   let json;
-  if(application){const file=path.join(root,'.package/chart-document.sheet.json');await application.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},file);await page.locator('[data-tab="파일"]').click();await page.locator('[data-action="save-json"]').click();await page.waitForFunction(()=>document.querySelector('.toast')?.textContent==='파일을 저장했습니다.');json=await fs.readFile(file);}
+  if(application){const file=path.join(root,'.package/chart-document.sheet.json');await application.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},file);await page.locator('[data-tab="파일"]').click();await page.locator('[data-action="save-json"]').click();await page.waitForFunction(()=>document.querySelector('.toast')?.textContent.includes('파일을 저장했습니다.'));json=await fs.readFile(file);}
   else{await page.locator('[data-tab="파일"]').click();const event=page.waitForEvent('download');await page.locator('[data-action="save-json"]').click();json=await fs.readFile(await (await event).path());}
   const doc=JSON.parse(json.toString());assert.deepEqual(doc.sheets[0].charts[0],saved);
   await page.locator('#file-input').setInputFiles({name:'다시.sheet.json',mimeType:'application/json',buffer:json});

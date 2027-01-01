@@ -2,7 +2,7 @@ import {readExternalLinks,addExternalLinks} from './external-xlsx.mjs';
 import {tableBounds} from './table-schema.mjs';
 import {restoreSheetKinds,addSheetKindParts} from './sheet-kinds.mjs';
 import {storedArrayIndex} from './stored-arrays.mjs';
-import {groupedNumber,isErrorText,EXCEL_ERROR_VALUES} from './cell-values.mjs';
+import {groupedNumber,longIntegerText,isErrorText,EXCEL_ERROR_VALUES} from './cell-values.mjs';
 import {readDefaultStyleModel,applyDefaultStyleProbe,normalDigitWidth,normalizeXlsxFontOrder} from './xlsx-default-style.mjs';
 import {inheritedStyles,worksheetCellStyle} from './cell-style.mjs';
 import {xml,all,stringify,readRelationships,resolvePart} from './chart-xml.mjs';
@@ -95,8 +95,11 @@ function readStyle(cell,rgb) {
 }
 
 function decodeText(data) {
-  if (data[0] === 0xff && data[1] === 0xfe) return new TextDecoder('utf-16le').decode(data).replace(/^\uFEFF/, '');
-  if (data[0] === 0xfe && data[1] === 0xff) return new TextDecoder('utf-16be').decode(data).replace(/^\uFEFF/, '');
+  const utf16=data[0]===0xff&&data[1]===0xfe?'utf-16le':data[0]===0xfe&&data[1]===0xff?'utf-16be':null;
+  if(utf16){
+    try{return new TextDecoder(utf16,{fatal:true}).decode(data);}
+    catch{throw Error('UTF-16 문자 인코딩이 손상되었습니다. 원본을 확인한 뒤 다시 열어 주세요.');}
+  }
   try { return new TextDecoder('utf-8',{fatal:true}).decode(data); }
   catch {
     // WHATWG euc-kr includes Windows-949. Never save replacement characters
@@ -142,7 +145,7 @@ function readDelimited(data, filename, {onProgress=()=>{}}={}) {
     if (c >= 16384 || r >= 1048576) throw new Error('Excel의 최대 행 또는 열 수를 초과했습니다.');
     value=groupedNumber(value);
     // CSV has no type metadata. Keep leading-zero IDs as text, ordinary numbers as numbers.
-    const raw = value.startsWith("'") ? value : /^[=+@\t\r]/.test(value)||/^-/.test(value)&&!numeric.test(value)||/^0\d+/.test(value) ? "'"+value : value;
+    const raw = value.startsWith("'") ? value : /^[=+@\t\r]/.test(value)||/^-/.test(value)&&!numeric.test(value)||/^0\d+/.test(value)||longIntegerText(value) ? "'"+value : value;
     sheet.cells[address(c, r)] = { raw, style: {} };
   });});
   return { name: fileName(filename), activeSheetId: sheet.id, sheets: [sheet] };

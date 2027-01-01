@@ -28,7 +28,7 @@ export function openFilterMenu({book,sheet,column,anchor,apply,sort,focusGrid,pr
     <div class="filter-buttons"><button type="button" id="filter-ok" class="primary">확인</button><button type="button" id="filter-cancel">취소</button></div>`;
   document.body.append(el);const $=q=>el.querySelector(q),controller=new AbortController();
   const close=()=>{controller.abort();el.remove();closeCurrent=()=>{};focusGrid();};closeCurrent=close;
-  const position=()=>{el.style.left=Math.max(6,Math.min(anchor.left,innerWidth-el.offsetWidth-8))+'px';el.style.top=Math.max(6,Math.min(anchor.bottom,innerHeight-el.offsetHeight-8))+'px';};
+  const position=()=>{el.style.left=Math.max(6,Math.min(anchor.left,innerWidth-el.offsetWidth-8))+'px';const top=(document.querySelector('.desktop-sheet .titlebar')?.offsetHeight||0)+6;el.style.top=Math.max(top,Math.min(anchor.bottom,innerHeight-el.offsetHeight-8))+'px';};
   const visible=()=>values.filter(v=>searchFilterValue(v.label,search));
   function drawValues(){
     const list=visible(),count=list.filter(v=>selected.has(v.key)).length;

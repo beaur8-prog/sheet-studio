@@ -18,7 +18,7 @@ const switchTo=async name=>{await page.locator('[data-sheet]').filter({hasText:n
 const previewReady=()=>page.locator('#chart-preview-status').filter({hasText:/개 계열 사용/}).waitFor();
 const chartValues=async()=>{const book=await data(),sheet=book.sheets[0];return chartData(sheet.charts[0],sheet,book)[0].values;};
 const total=async()=>{const book=await data(),sheet=book.sheets.find(s=>s.pivot);return +sheet.cells['B'+Object.keys(sheet.cells).map(key=>+key.replace(/\D/g,'')).reduce((a,b)=>Math.max(a,b),0)].raw;};
-async function save(file){await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},file);await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('.toast')?.textContent==='파일을 저장했습니다.');}
+async function save(file){await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},file);await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('.toast')?.textContent.includes('파일을 저장했습니다.'));}
 try{
  await fs.mkdir(path.join(root,'test-results'),{recursive:true});await page.locator('.cell').first().waitFor();const book=createWorkbook(),source=book.sheets[0];book.name='Linked report journey';source.name='자료';source.cells={A1:{raw:'지역'},B1:{raw:'금액'},A2:{raw:'동부'},B2:{raw:'10'},A3:{raw:'서부'},B3:{raw:'20'}};
  const plan=createTablePlan(book,source,{name:'Sales',range:'A1:B3'});source.tables=[plan.table];for(const u of plan.updates)source.cells[u.key]=u.cell;book.chartNames=[{name:'PlotValues',formula:'Sales[금액]'},{name:'PlotItems',formula:'Sales[지역]'}];

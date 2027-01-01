@@ -32,7 +32,7 @@ const menu=async action=>{
 const record=label=>{checks.push(label);console.log('PASS:',label);};
 async function fresh(){
  const old=page,next=app.waitForEvent('window');
- await old.getByRole('button',{name:'파일',exact:true}).click();await old.locator('[data-action=new]').click();
+ await old.getByRole('button',{name:'파일',exact:true}).click();await old.locator('.file-screen [data-action=new]').click();
  page=await next;page.on('pageerror',e=>errors.push(e.message));await page.locator('.cell').first().waitFor();
  const closed=old.waitForEvent('close');await old.evaluate(()=>window.close());await closed;
  await home();await settle();
@@ -45,7 +45,7 @@ async function reversible(label,operation){await settle();const before=await boo
 async function save(file,format='xlsx'){
  await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},file);
  await page.evaluate(()=>document.querySelector('.toast')?.remove());
- if(format==='xlsx')await page.locator('#save').click();else{await page.getByRole('button',{name:'파일',exact:true}).click();await page.locator('[data-action=save-'+format+']').click();}
+ if(format==='xlsx')await page.locator('#save').click();else{await page.getByRole('button',{name:'파일',exact:true}).click();await page.locator('.file-screen [data-action=save-'+format+']').click();}
  await page.locator('.toast').filter({hasText:'파일을 저장했습니다.'}).waitFor();await settle();assert.ok((await fs.stat(file)).size>0);
 }
 async function open(file){
@@ -62,7 +62,7 @@ async function verifyInvoice(){
 try{
  await launch();await assertBlankStart(page);
  await reversible('paste a Korean invoice with numbers and formulas',()=>externalPaste('A1','항목\t수량\t단가\t금액\n연필\t2\t1200\t=B2*C2\n공책\t3\t3500\t=B3*C3'));
- await go('A1:D1');await reversible('format a selected header and undo/redo',()=>page.getByRole('button',{name:'굵게',exact:true}).click());
+ await go('A1:D1');await reversible('format a selected header and undo/redo',()=>page.locator('#ribbon [data-action=bold]').click());
  await go('A1:D3');await reversible('apply all borders as one undo step',async()=>{await page.getByRole('button',{name:'테두리',exact:true}).click();await page.locator('[data-border-preset=all]').click();await page.getByRole('button',{name:'적용',exact:true}).click();});
  await enter('A6','월간 정산');await go('A6:D6');await reversible('merge and restore a title range',()=>page.getByRole('button',{name:'병합하고 가운데 맞춤',exact:true}).click());
  await copy('D2');await reversible('paste a relative formula with styles',()=>paste('D5'));assert.equal((await cells()).D5.raw,'=B5*C5');
@@ -80,7 +80,7 @@ try{
  // an unrelated document's sheet or delete the same address in that document.
  await fresh();await enter('A1','source');await copy('A1',true);await fresh();assert.equal(await page.locator('.copy-outline').count(),0);await enter('A1','destination');
  await reversible('cut followed by a new document becomes a safe copy',()=>paste('B1'));assert.equal((await cells()).A1.raw,'destination');assert.equal((await cells()).B1.raw,'source');
- await fresh();await enter('A1','keep');await enter('A2','move');await copy('A2',true);await go('A1');await page.getByRole('button',{name:'행 삽입',exact:true}).click();
+ await fresh();await enter('A1','keep');await enter('A2','move');await copy('A2',true);await go('A1');await page.locator('[data-action="insert-menu"]').click();await page.locator('.menu [data-action="insert-row"]').click();
  await reversible('cut followed by inserted rows cannot delete a shifted neighbor',()=>paste('B1'));assert.equal((await cells()).A2.raw,'keep');assert.equal((await cells()).A3.raw,'move');
  await copy('A3',true);await enter('A3','new source');await paste('C1');assert.equal((await cells()).A3.raw,'new source');assert.equal((await cells()).C1.raw,'move');record('editing the cut source preserves the newer value');
  await copy('A3',true);await page.getByRole('button',{name:'새 시트',exact:true}).click();await reversible('cut between sheets in the same document still moves cells',()=>paste('B2'));assert.equal((await book()).sheets[0].cells.A3,undefined);assert.equal((await cells()).B2.raw,'new source');

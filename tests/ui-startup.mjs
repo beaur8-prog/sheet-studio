@@ -23,7 +23,7 @@ try{
  const book=createWorkbook();book.name='Previous large workbook';for(let r=1;r<=100000;r++)book.sheets[0].cells['A'+r]={raw:String(r)};
  const file=path.join(profile,'previous.sheet.json');await fs.writeFile(file,JSON.stringify(book));
  await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},file);
- await page.locator('[data-tab="파일"]').click();await page.locator('.menu [data-action="open"]').click();
+ await page.locator('[data-tab="파일"]').click();await page.locator(':is(.file-screen,.menu) [data-action="open"]').click();
  await page.waitForFunction(()=>sheetStudio.historyStats().cells===100000);await page.evaluate(()=>sheetStudio.flushRecovery());
  const before=await snapshot();assert.equal(before.previous,undefined);
  await restart();assert.equal(await page.evaluate(()=>sheetStudio.historyStats().cells),0);
