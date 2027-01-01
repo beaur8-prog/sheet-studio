@@ -39,6 +39,13 @@ try{
  await page.waitForFunction(()=>document.querySelector('.toast')?.textContent.includes('변경을 취소'));
  assert.equal(await page.evaluate(()=>sheetStudio.historyStats().cells),1_000_000);
  assert.equal(await raw(over),undefined);
+ // A rejected entry stays available for correction. Navigation must not
+ // make the uncommitted text appear to belong to a different cell.
+ await select('A2');
+ assert.equal(await page.inputValue('#editor'),'over limit');
+ assert.equal(await page.inputValue('#name-box'),over);
+ await page.keyboard.press('Escape');
+ assert.equal(await raw(over),undefined);
  await select('A2');await heartbeat();
  for(let i=0;i<65;i++){await page.keyboard.type(String(i));await page.keyboard.press('Enter');await select('A2');}
  const stats=await page.evaluate(()=>sheetStudio.historyStats());assert.equal(stats.undo,60);assert.ok(stats.bytes<100_000,JSON.stringify(stats));

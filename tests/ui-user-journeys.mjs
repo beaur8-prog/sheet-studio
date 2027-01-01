@@ -97,10 +97,10 @@ try{
  await clipboardPaste({text:'must not be pasted'});
  await page.keyboard.press('ControlOrMeta+z');await page.keyboard.type('must not be typed');
  assert.deepEqual(await book(),stable);assert.equal(await page.locator('.backdrop').count(),0);
- const busyFile=path.join(fixture,'save-snapshot.sheet.json');
+ const busyFile=path.join(fixture,'save-snapshot.xlsx');
  await app.evaluate(({ },file)=>globalThis.releaseJourneySave({canceled:false,filePath:file}),busyFile);
  await settle();assert.deepEqual(await book(),stable);
- // The normal Save button exports XLSX, regardless of a mocked chooser suffix.
+ // The native Save command requires an XLSX filename and emits an OOXML ZIP.
  assert.equal((await fs.readFile(busyFile)).subarray(0,2).toString(),'PK');
  record('save blocks native undo/redo, paste, typing and document changes');
  await home();await enter('C10','after save');await page.locator('#undo').click();await settle();assert.deepEqual(await book(),stable);record('editing and undo resume normally after save');

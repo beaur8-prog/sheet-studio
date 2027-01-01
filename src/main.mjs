@@ -457,7 +457,7 @@ function finishEditing({keepInputFocus=false,committed=false}={}){drafts?.finish
 function calendarKindAt(r,c){return validationRules(sheet()).find(rule=>['date','time'].includes(rule.type)&&rule.ranges.some(b=>r>=b.r1&&r<=b.r2&&c>=b.c1&&c<=b.c2))?.type;}
 function calendarInput(value,r,c){return calendarEntry(value,effectiveCellStyle(r,c),{date1904:!!book.date1904,kind:calendarKindAt(r,c)});}
 function commitEdit(move,fillSelection=false,allowInvalid=false,options={}){
- if(!editing)return true;if(editSession.composing)return false;if(arrayConstraintsPending){afterArrayConstraints(()=>commitEdit(move,fillSelection,allowInvalid,options));return false;}
+ if(!editing)return true;if(android&&editSession.composing)return false;if(arrayConstraintsPending){afterArrayConstraints(()=>commitEdit(move,fillSelection,allowInvalid,options));return false;}
  const continueInput=android&&options.continueEntry&&!androidHardware&&editInput===$('#formula'),keepInputFocus=android&&(continueInput||options.keepInputFocus)&&editInput===$('#formula'),previousCell={r:editSession.r,c:editSession.c};
  // Calculation may have made this cell a spill follower after entry began.
  // Reject that obsolete edit just as the pending-calculation path does, so it
@@ -1323,7 +1323,7 @@ for(const input of [$('#editor'),$('#formula')]){input.addEventListener('input',
 $('#formula').addEventListener('keyup',e=>{if(android&&['Enter','Tab'].includes(e.key))androidEnterHandled=false;});
 $('#formula').addEventListener('beforeinput',e=>{if(android&&['insertLineBreak','insertParagraph'].includes(e.inputType)){e.preventDefault();if(!e.isComposing&&!editSession?.composing){if(androidEnterHandled)androidEnterHandled=false;else androidNextCell();}}});
 $('#formula').addEventListener('focus',()=>{if(android&&androidSession.mode==='view')return;if($('#formula').readOnly)return;if(!editing){if(!beginEditing())return;$('#editor').value=$('#formula').value;pointMode=false;}renderFormulaReferences();updateStats();});
-$('#name-box').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(commitEdit()===false)return;const text=e.target.value.trim(),parts=text.toUpperCase().replace(/\$/g,'').split(':'),[a,b]=parts.map(parseAddress);if(!a||parts.length>2||parts.length>1&&!b){if(parts.length>2||parts.length===2&&parts.every(p=>/^[A-Z]+[1-9]\d*$/.test(p))&&(!a||!b))return toast('올바른 주소나 범위를 입력하세요.');if(text)return navigateName(text);return toast('주소, 범위 또는 정의된 이름을 입력하세요.');}select(a.r,a.c,false,true);if(b){selection.r2=b.r;selection.c2=b.c;render();}focusGrid();}});
+$('#name-box').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(commitEdit()===false){e.target.value=editSession?address(editSession.r,editSession.c):rangeLabel();return;}const text=e.target.value.trim(),parts=text.toUpperCase().replace(/\$/g,'').split(':'),[a,b]=parts.map(parseAddress);if(!a||parts.length>2||parts.length>1&&!b){if(parts.length>2||parts.length===2&&parts.every(p=>/^[A-Z]+[1-9]\d*$/.test(p))&&(!a||!b))return toast('올바른 주소나 범위를 입력하세요.');if(text)return navigateName(text);return toast('주소, 범위 또는 정의된 이름을 입력하세요.');}select(a.r,a.c,false,true);if(b){selection.r2=b.r;selection.c2=b.c;render();}focusGrid();}});
 const titleInput=$('#book-title');
 titleInput.addEventListener('change',commitTitle);
 if(!android){

@@ -68,6 +68,8 @@ try{
  const oversized=await page.evaluate(()=>({raw:sheetStudio.getCell('A1').raw,input:document.querySelector('#editor').value.length,addr:document.querySelector('#name-box').value}));
  record('oversize edit keeps draft, original cell, and selection',oversized.raw==='승인 전'&&oversized.addr==='A1'&&oversized.input===32770,JSON.stringify(oversized));
  record('close rejected until oversized edit is corrected or canceled',!await close());
+ await navigate(page,'C4');
+ record('failed navigation keeps the actual edit address and complete draft',await page.inputValue('#name-box')==='A1'&&(await page.inputValue('#editor')).length===32770&&await page.evaluate(()=>sheetStudio.getSelection().c===0));
  await page.keyboard.press('Escape');await settle(page);
  await page.evaluate(()=>sheetStudio.flushRecovery());
  await force(true);await enter(page,'A3','복구 기록 장애');
